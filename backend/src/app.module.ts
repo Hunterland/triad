@@ -17,6 +17,8 @@ import { BracketsModule } from './brackets/brackets.module';
 import { JudgeAssignmentsModule } from './judge-assignments/judge-assignments.module';
 import { JudgingConfigurationsModule } from './judging-configurations/judging-configurations.module';
 import { JudgingModule } from './judging/judging.module';
+import { AuthorizationModule } from './authorization/authorization.module';
+import { EventPermissionGuard } from './authorization/event-permission.guard';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -36,6 +38,7 @@ import { JudgingModule } from './judging/judging.module';
     JudgeAssignmentsModule,
     JudgingConfigurationsModule,
     JudgingModule,
+    AuthorizationModule,
   ],
   controllers: [],
   providers: [
@@ -46,6 +49,10 @@ import { JudgingModule } from './judging/judging.module';
     {
       provide: APP_GUARD,
       useClass: RolesGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: EventPermissionGuard,
     },
   ],
 })
