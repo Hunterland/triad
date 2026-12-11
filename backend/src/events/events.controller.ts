@@ -1,12 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  Patch,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Req } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiConflictResponse,
@@ -19,25 +11,35 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Event, RoleName } from '@prisma/client';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
-import { RolesGuard } from '../auth/roles.guard';
+import { EventPermission } from '../authorization/event-permissions';
+import { RequireEventPermissions } from '../authorization/event-permission.decorator';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { EventsService } from './events.service';
+
+interface AuthenticatedRequest {
+  user: {
+    id: string;
+    email: string;
+    roles: string[];
+  };
+}
 
 /**
  * Controller responsável pelo gerenciamento dos eventos.
  *
  * Responsabilidades:
  * - Expor endpoints HTTP relacionados aos eventos;
- * - Aplicar autenticação e autorização através dos Guards;
+ * - Aplicar autorização global e contextual através dos Guards;
  * - Delegar regras de negócio ao EventsService;
  * - Documentar os endpoints utilizando Swagger.
  *
  * Segurança:
  * - Todas as rotas exigem JWT válido;
- * - Apenas usuários ADMIN e ORGANIZER podem acessar os recursos.
+ * - A criação de eventos é exclusiva de ADMIN;
+ * - As operações sobre eventos utilizam permissões contextuais;
+ * - A listagem respeita os vínculos ativos do usuário.
  */
 @ApiTags('events')
 @ApiBearerAuth('Bearer')
@@ -48,37 +50,16 @@ import { EventsService } from './events.service';
   description: 'Usuário autenticado sem permissão para acessar este recurso',
 })
 @Controller('events')
-/**
- * JwtAuthGuard:
- * Valida se o usuário está autenticado.
- *
- * RolesGuard:
- * Verifica se o usuário possui uma das roles exigidas
- * pelo decorator @Roles().
- */
-@UseGuards(JwtAuthGuard, RolesGuard)
 export class EventsController {
-  /**
-   * Serviço responsável pelas regras de negócio dos eventos.
-   * O controller apenas recebe as requisições e delega
-   * o processamento para o service.
-   */
   constructor(private readonly eventsService: EventsService) {}
+
   /**
    * Cria um novo evento.
    *
    * Endpoint:
    * POST /events
    *
-   * Fluxo:
-   * 1. Recebe os dados do corpo da requisição.
-   * 2. O JwtAuthGuard valida o token.
-   * 3. O RolesGuard verifica se o usuário é ADMIN ou ORGANIZER.
-   * 4. O EventsService realiza as validações e persiste o evento.
-   * 5. Retorna o evento criado.
-   *
-   * @param dto Dados do evento recebidos no body.
-   * @returns Evento criado.
+   * Somente usuários com role global ADMIN podem criar eventos.
    */
   @ApiOperation({ summary: 'Criar evento' })
   @ApiCreatedResponse({
@@ -101,27 +82,24 @@ export class EventsController {
   @ApiConflictResponse({
     description: 'Já existe um evento com este slug',
   })
+  @Roles(RoleName.ADMIN)
   @Post()
   async create(@Body() dto: CreateEventDto): Promise<Event> {
-    return await this.eventsService.create(dto);
+    return this.eventsService.create(dto);
   }
 
   /**
-   * Lista todos os eventos cadastrados.
+   * Lista os eventos acessíveis ao usuário autenticado.
    *
    * Endpoint:
    * GET /events
    *
-   * Fluxo:
-   * 1. Verifica autenticação e autorização.
-   * 2. Solicita ao EventsService todos os eventos.
-   * 3. Retorna a coleção de eventos.
-   *
-   * @returns Lista de eventos.
+   * ADMIN recebe todos os eventos.
+   * Os demais usuários recebem somente eventos com membership ativa.
    */
   @ApiOperation({ summary: 'Listar eventos' })
   @ApiOkResponse({
-    description: 'Lista de eventos cadastrados',
+    description: 'Lista de eventos acessíveis ao usuário',
     schema: {
       example: [
         {
@@ -139,22 +117,16 @@ export class EventsController {
       ],
     },
   })
-  @Roles(RoleName.ADMIN, RoleName.ORGANIZER)
   @Get()
-  async findAll(): Promise<Event[]> {
-    return await this.eventsService.findAll();
+  async findAll(@Req() request: AuthenticatedRequest): Promise<Event[]> {
+    return this.eventsService.findAll(request.user);
   }
+
   /**
    * Busca um evento através do seu identificador.
    *
    * Endpoint:
-   * GET /events/:id
-   *
-   * @param id ID do evento.
-   * @returns Evento encontrado.
-   *
-   * Pode lançar:
-   * - NotFoundException caso o evento não exista.
+   * GET /events/:eventId
    */
   @ApiOperation({ summary: 'Buscar evento por ID' })
   @ApiOkResponse({
@@ -177,27 +149,17 @@ export class EventsController {
   @ApiNotFoundResponse({
     description: 'Evento não encontrado',
   })
-  @Roles(RoleName.ADMIN, RoleName.ORGANIZER)
-  @Get(':id')
-  async findOne(@Param('id') id: string): Promise<Event> {
-    return await this.eventsService.findOne(id);
+  @RequireEventPermissions(EventPermission.EVENT_READ)
+  @Get(':eventId')
+  async findOne(@Param('eventId') eventId: string): Promise<Event> {
+    return this.eventsService.findOne(eventId);
   }
+
   /**
    * Atualiza parcialmente um evento existente.
    *
    * Endpoint:
-   * PATCH /events/:id
-   *
-   * Observação:
-   * Apenas os campos enviados no DTO serão alterados.
-   *
-   * @param id Identificador do evento.
-   * @param dto Dados para atualização.
-   * @returns Evento atualizado.
-   *
-   * Pode lançar:
-   * - NotFoundException;
-   * - ConflictException.
+   * PATCH /events/:eventId
    */
   @ApiOperation({ summary: 'Atualizar evento' })
   @ApiOkResponse({
@@ -223,26 +185,23 @@ export class EventsController {
   @ApiNotFoundResponse({
     description: 'Evento não encontrado',
   })
-  @Roles(RoleName.ADMIN, RoleName.ORGANIZER)
-  @Patch(':id')
+  @RequireEventPermissions(EventPermission.EVENT_UPDATE)
+  @Patch(':eventId')
   async update(
-    @Param('id') id: string,
+    @Param('eventId') eventId: string,
     @Body() dto: UpdateEventDto,
   ): Promise<Event> {
-    return await this.eventsService.update(id, dto);
+    return this.eventsService.update(eventId, dto);
   }
+
   /**
    * Realiza uma desativação lógica (soft delete).
    *
    * Endpoint:
-   * PATCH /events/:id/deactivate
+   * PATCH /events/:eventId/deactivate
    *
-   * Importante:
    * O registro não é removido do banco.
    * Apenas o campo isActive é alterado para false.
-   *
-   * @param id Identificador do evento.
-   * @returns Evento desativado.
    */
   @ApiOperation({ summary: 'Desativar evento' })
   @ApiOkResponse({
@@ -265,9 +224,9 @@ export class EventsController {
   @ApiNotFoundResponse({
     description: 'Evento não encontrado',
   })
-  @Roles(RoleName.ADMIN, RoleName.ORGANIZER)
-  @Patch(':id/deactivate')
-  async deactivate(@Param('id') id: string): Promise<Event> {
-    return await this.eventsService.deactivate(id);
+  @RequireEventPermissions(EventPermission.EVENT_CLOSE)
+  @Patch(':eventId/deactivate')
+  async deactivate(@Param('eventId') eventId: string): Promise<Event> {
+    return this.eventsService.deactivate(eventId);
   }
 }

@@ -67,12 +67,30 @@ export class EventsService {
   }
 
   /**
-   * Lista todos os eventos ordenados pela data de início.
+   * Lista os eventos aos quais o usuário possui acesso.
    *
-   * @returns Lista de eventos.
+   * Regras:
+   * - ADMIN pode visualizar todos os eventos.
+   * - Demais usuários visualizam apenas eventos nos quais
+   *   possuem uma associação ativa (EventMembership).
+   *
+   * @param user Usuário autenticado.
+   * @returns Lista de eventos ordenados pela data de início.
    */
-  async findAll(): Promise<Event[]> {
-    return await this.prisma.event.findMany({
+  async findAll(user: { id: string; roles?: string[] }): Promise<Event[]> {
+    const isAdmin = user.roles?.includes('ADMIN') ?? false;
+
+    return this.prisma.event.findMany({
+      where: isAdmin
+        ? undefined
+        : {
+            memberships: {
+              some: {
+                userId: user.id,
+                status: 'ACTIVE',
+              },
+            },
+          },
       orderBy: {
         startDate: 'asc',
       },
