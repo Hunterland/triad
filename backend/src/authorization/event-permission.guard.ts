@@ -1,15 +1,19 @@
-// src/authorization/event-permission.guard.ts
-
 import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { EventAuthorizationService } from './event-authorization.service';
-import { EVENT_PERMISSIONS_KEY } from './event-permission.decorator';
+import { EventResourceResolverService } from './event-resource-resolver.service';
+import {
+  EVENT_PERMISSIONS_KEY,
+  EVENT_RESOURCE_KEY,
+} from './event-permission.decorator';
 import { EventPermission } from './event-permissions';
+import { EventResourceKey } from './event-resource-resolver.service';
 
 interface RequestUser {
   id: string;
@@ -18,7 +22,8 @@ interface RequestUser {
 
 interface RequestWithUser {
   user?: RequestUser;
-  params?: Record<string, string>;
+  params?: Record<string, string | undefined>;
+  body?: Record<string, string | undefined>;
 }
 
 @Injectable()
@@ -26,14 +31,17 @@ export class EventPermissionGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly authorizationService: EventAuthorizationService,
+    private readonly resourceResolver: EventResourceResolverService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    const handler = context.getHandler();
+    const controller = context.getClass();
+
     const requiredPermissions = this.reflector.getAllAndOverride<
       EventPermission[]
-    >(EVENT_PERMISSIONS_KEY, [context.getHandler(), context.getClass()]);
+    >(EVENT_PERMISSIONS_KEY, [handler, controller]);
 
-    // Rotas sem metadata continuam seguindo seus Guards atuais.
     if (!requiredPermissions?.length) {
       return true;
     }
@@ -50,12 +58,48 @@ export class EventPermissionGuard implements CanActivate {
       return true;
     }
 
-    const eventId = request.params?.eventId;
+    const params = request.params ?? {};
 
-    if (!eventId) {
-      throw new ForbiddenException(
-        'Esta rota exige um eventId para autorização contextual.',
+    const resource = this.reflector.getAllAndOverride<
+      EventResourceKey | undefined
+    >(EVENT_RESOURCE_KEY, [handler, controller]);
+
+    let eventId: string;
+
+    if (resource) {
+      const body = request.body ?? {};
+      const resourceId = params[resource] ?? body[resource];
+
+      if (!resourceId) {
+        throw new ForbiddenException(
+          `A rota exige o parâmetro ${resource} para autorização contextual.`,
+        );
+      }
+
+      eventId = await this.resourceResolver.resolveEventId(
+        resource,
+        resourceId,
+        params,
       );
+
+      // Impede que um recurso de outro evento seja acessado
+      // usando um eventId diferente na URL.
+      const requestedEventId = params.eventId ?? body.eventId;
+
+      if (requestedEventId && requestedEventId !== eventId) {
+        throw new NotFoundException(
+          'Recurso não encontrado ou com vínculo inconsistente.',
+        );
+      }
+    } else {
+      // Compatibilidade com rotas que já usam eventId diretamente.
+      if (!params.eventId) {
+        throw new ForbiddenException(
+          'Esta rota exige um eventId ou recurso para autorização contextual.',
+        );
+      }
+
+      eventId = params.eventId;
     }
 
     const authorized = await this.authorizationService.hasPermissions(

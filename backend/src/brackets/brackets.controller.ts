@@ -19,7 +19,14 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { RoleName } from '@prisma/client';
+
 import { Roles } from '../auth/roles.decorator';
+import {
+  RequireEventPermissions,
+  RequireEventResource,
+} from '../authorization/event-permission.decorator';
+import { EventPermission } from '../authorization/event-permissions';
+
 import { BracketsService } from './brackets.service';
 import { BracketViewResponseDto } from './dto/bracket-view-response.dto';
 import { CreateBracketDto } from './dto/create-bracket.dto';
@@ -36,11 +43,15 @@ export class BracketsController {
 
   @Post('generate')
   @Roles(RoleName.ADMIN, RoleName.ORGANIZER)
+  @RequireEventPermissions(EventPermission.BRACKET_MANAGE)
+  @RequireEventResource('categoryId')
   generate(@Body() dto: CreateBracketDto) {
     return this.bracketsService.generate(dto);
   }
 
   @Get('event/:eventId/category/:categoryId')
+  @RequireEventPermissions(EventPermission.BRACKET_READ)
+  @RequireEventResource('categoryId')
   @ApiOperation({
     summary: 'Visualizar chave por evento e categoria',
     description:
@@ -75,6 +86,8 @@ export class BracketsController {
 
   @Patch('battles/:battleId/status')
   @Roles(RoleName.ADMIN, RoleName.ORGANIZER)
+  @RequireEventPermissions(EventPermission.BRACKET_MANAGE)
+  @RequireEventResource('battleId')
   @ApiOperation({
     summary: 'Atualizar status de uma batalha',
     description:
@@ -104,6 +117,8 @@ export class BracketsController {
 
   @Post('battles/:battleId/rounds')
   @Roles(RoleName.ADMIN, RoleName.ORGANIZER)
+  @RequireEventPermissions(EventPermission.BRACKET_MANAGE)
+  @RequireEventResource('battleId')
   @ApiOperation({
     summary: 'Criar rounds para uma batalha',
     description:
@@ -136,7 +151,15 @@ export class BracketsController {
   }
 
   @Get('battles/:battleId/rounds')
-  @Roles(RoleName.ADMIN, RoleName.ORGANIZER)
+  @Roles(
+    RoleName.ADMIN,
+    RoleName.ORGANIZER,
+    RoleName.JUDGE,
+    RoleName.STAFF,
+    RoleName.ATHLETE,
+  )
+  @RequireEventPermissions(EventPermission.BRACKET_READ)
+  @RequireEventResource('battleId')
   @ApiOperation({
     summary: 'Listar rounds de uma batalha',
     description: 'Retorna os rounds ativos de uma batalha em ordem crescente.',
@@ -164,6 +187,8 @@ export class BracketsController {
 
   @Patch('rounds/:roundId/status')
   @Roles(RoleName.ADMIN, RoleName.ORGANIZER)
+  @RequireEventPermissions(EventPermission.BRACKET_MANAGE)
+  @RequireEventResource('roundId')
   @ApiOperation({
     summary: 'Atualizar status de um round',
     description:
