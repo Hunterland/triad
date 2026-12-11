@@ -1,42 +1,43 @@
 # 🚀 TRIAD API
 
-API backend do sistema **TRIAD**, voltada à gestão de eventos competitivos de dança, inscrições, brackets, rounds e julgamento TRIAD.
+API backend do sistema **TRIAD — Gestão de Eventos**, voltada à administração e operação de eventos competitivos de dança, incluindo inscrições, categorias, brackets, batalhas, rounds e julgamento.
 
-O projeto é construído com NestJS, Prisma, PostgreSQL e Swagger, com foco em organização modular, validação consistente, controle de acesso baseado em papéis (RBAC), rastreabilidade e regras de negócio para operação de batalhas.
+Construída com **NestJS, Prisma ORM e PostgreSQL**, a API adota uma arquitetura modular, validação centralizada, autenticação JWT, controle de acesso por papéis e autorização contextual por evento.
+
+O objetivo é oferecer uma base segura e consistente para a operação de competições de Breaking e outras modalidades de dança.
 
 ---
 
 ## 🎯 Objetivo
 
-A TRIAD API centraliza as operações administrativas e operacionais de um evento competitivo de dança, incluindo:
+A TRIAD API centraliza as operações administrativas e operacionais de um evento competitivo, incluindo:
 
-- autenticação e autorização;
-- gestão de usuários administrativos;
-- gestão de eventos;
-- gestão de staff e vínculos com eventos;
-- categorias de batalha;
-- atletas e crews;
-- inscrições, aprovação e cancelamento de participantes;
-- geração e visualização de chaves eliminatórias;
-- controle operacional de batalhas e rounds;
+- autenticação e gestão de usuários;
+- administração de eventos;
+- gestão de atletas, crews e staff;
+- categorias e inscrições;
+- aprovação e cancelamento de participantes;
+- geração e visualização de brackets;
+- controle de batalhas e rounds;
 - cadastro e atribuição de juízes;
 - configuração versionada de critérios de julgamento;
 - scorecards por juiz e round;
-- registro, edição e submissão de notas TRIAD.
+- registro, edição e submissão de notas TRIAD;
+- controle de acesso conforme o papel do usuário e seu vínculo com cada evento.
 
 ---
 
 ## 🧱 Stack principal
 
-- ⚙️ [NestJS](https://nestjs.com/)
-- 🗃️ [Prisma ORM](https://www.prisma.io/)
-- 🐘 PostgreSQL
-- 📘 Swagger / OpenAPI
-- ✅ `class-validator`
-- 🔄 `class-transformer`
-- 🔐 JWT para autenticação
-- 🛡️ Guards e decorators para RBAC
-- 🧪 Swagger como ambiente de validação manual de fluxos
+- [NestJS](https://nestjs.com/) — framework backend;
+- [Prisma ORM](https://www.prisma.io/) — ORM e acesso ao banco;
+- PostgreSQL — banco de dados relacional;
+- Swagger / OpenAPI — documentação e testes manuais;
+- `class-validator` — validação de DTOs;
+- `class-transformer` — transformação de dados;
+- JWT — autenticação;
+- Guards e decorators — autenticação e autorização;
+- Prisma Migrations — versionamento do banco.
 
 ---
 
@@ -45,7 +46,16 @@ A TRIAD API centraliza as operações administrativas e operacionais de um event
 ```text
 src/
 ├── auth/
+│   ├── interfaces/
+│   ├── decorators/
+│   ├── guards/
+│   └── strategies/
 ├── athletes/
+├── authorization/
+│   ├── event-permission.decorator.ts
+│   ├── event-permission.guard.ts
+│   ├── event-authorization.service.ts
+│   └── event-resource-resolver.service.ts
 ├── brackets/
 │   └── dto/
 ├── categories/
@@ -62,35 +72,50 @@ src/
 └── main.ts
 ```
 
+A estrutura representa os principais módulos e componentes da aplicação. Arquivos auxiliares e subpastas podem variar conforme a evolução do projeto.
+
 ---
 
 ## 🧩 Organização por módulo
 
-| Módulo               | Responsabilidade                                             |
-| -------------------- | ------------------------------------------------------------ |
-| `auth`               | Registro, login, JWT, guards e autorização por papéis        |
-| `users`              | Gestão de usuários administrativos                           |
-| `events`             | Gestão de eventos                                            |
-| `staff`              | Staff members, vínculos `EventStaff` e atribuições de juízes |
-| `categories`         | Categorias vinculadas a eventos                              |
-| `athletes`           | Gestão de atletas                                            |
-| `crews`              | Gestão de crews e membros                                    |
-| `event-participants` | Inscrições de atletas em categorias de eventos               |
-| `brackets`           | Geração de chave, batalhas, competidores e rounds            |
-| `judging`            | Configuração TRIAD, critérios, scorecards, notas e submissão |
-| `prisma`             | Acesso ao banco e integração com Prisma Client               |
+| Módulo | Responsabilidade |
+|---|---|
+| `auth` | Registro, login, JWT, estratégias e guards de autenticação |
+| `authorization` | Autorização contextual, permissões por evento e resolução de recursos |
+| `users` | Gestão de usuários |
+| `events` | Gestão de eventos e seus dados |
+| `staff` | Staff members e vínculos operacionais com eventos |
+| `categories` | Categorias vinculadas a eventos |
+| `athletes` | Cadastro e gestão de atletas |
+| `crews` | Cadastro de crews e membros |
+| `event-participants` | Inscrições de atletas em categorias |
+| `brackets` | Geração de chaves, batalhas, competidores e rounds |
+| `judging` | Atribuições, configurações, critérios e scorecards |
+| `prisma` | Integração com Prisma Client e banco de dados |
 
 ---
 
-## ✅ Funcionalidades atuais
+# 🔐 Autenticação e autorização
 
-### 🔐 Autenticação e autorização
+A API utiliza JWT para autenticação e uma estrutura de autorização composta por duas camadas:
 
-- Registro de usuário.
-- Login com emissão de JWT.
-- Proteção de rotas com Bearer Token.
-- Controle de acesso baseado em papéis.
-- Papéis disponíveis:
+1. **RBAC — Role-Based Access Control:** controla quais grupos de usuários podem acessar determinadas operações.
+2. **Autorização contextual por evento:** verifica se o usuário possui vínculo ativo e permissão suficiente para executar uma operação dentro de um evento específico.
+
+Essa separação evita que possuir um papel global, como `ORGANIZER`, seja suficiente para administrar qualquer evento.
+
+## Autenticação
+
+Funcionalidades:
+
+- registro de usuário;
+- login com e-mail e senha;
+- emissão de JWT;
+- autenticação de rotas protegidas por Bearer Token;
+- identificação do usuário autenticado;
+- validação dos papéis globais associados à conta.
+
+Papéis globais disponíveis:
 
 ```text
 ADMIN
@@ -100,43 +125,153 @@ STAFF
 ATHLETE
 ```
 
-Os principais endpoints administrativos exigem perfis autorizados, especialmente:
+## Memberships por evento
+
+O vínculo entre um usuário e um evento é representado por `EventMembership`.
+
+Papéis contextuais:
 
 ```text
-ADMIN
 ORGANIZER
+JUDGE
+STAFF
+ATHLETE
 ```
 
+Status do vínculo:
+
+```text
+ACTIVE
+SUSPENDED
+REVOKED
+```
+
+O organizador possui níveis adicionais:
+
+```text
+OWNER
+COLLABORATOR
+```
+
+O nível de organizador é representado por `OrganizerLevel`.
+
+### Regras gerais
+
+- Um usuário pode participar de diferentes eventos.
+- O papel contextual é definido individualmente para cada evento.
+- Apenas memberships ativas são consideradas na autorização.
+- Um usuário sem membership válida não recebe permissões operacionais naquele evento.
+- O organizador `OWNER` possui permissões administrativas mais amplas.
+- O organizador `COLLABORATOR` possui um conjunto reduzido de permissões.
+- O `ADMIN` global possui acesso administrativo privilegiado, conforme as regras implementadas na camada de autorização.
+- O registro público de uma conta não deve conceder automaticamente privilégios administrativos ou acesso a eventos.
+
+A tabela `event_memberships` possui restrição de unicidade para a combinação de usuário e evento e uma regra de integridade para evitar múltiplos organizadores principais ativos no mesmo evento.
+
+## Permissões por evento
+
+As permissões são centralizadas em `EventPermission`.
+
+Principais grupos:
+
+| Grupo | Permissões |
+|---|---|
+| Evento | `EVENT_READ`, `EVENT_UPDATE`, `EVENT_PUBLISH`, `EVENT_CLOSE` |
+| Categorias | `CATEGORY_MANAGE` |
+| Inscrições | `REGISTRATION_READ`, `REGISTRATION_MANAGE` |
+| Atletas | `ATHLETE_READ`, `ATHLETE_MANAGE` |
+| Crews | `CREW_READ`, `CREW_MANAGE` |
+| Membros | `MEMBER_INVITE`, `MEMBER_READ`, `MEMBER_MANAGE`, `OWNER_TRANSFER` |
+| Staff | `STAFF_READ`, `STAFF_MANAGE` |
+| Juízes | `JUDGE_ASSIGN` |
+| Julgamento | `JUDGING_CONFIGURE` |
+| Brackets | `BRACKET_READ`, `BRACKET_MANAGE` |
+| Scorecards | `SCORECARD_READ`, `SCORECARD_SUBMIT`, `SCORECARD_REOPEN` |
+| Resultados | `RESULT_READ` |
+
+A matriz de permissões é definida no serviço de autorização, considerando o papel contextual e, quando aplicável, o nível do organizador.
+
+## Guards e resolução de recursos
+
+A autorização contextual utiliza componentes específicos:
+
+- `EventPermissionGuard`: verifica as permissões exigidas pela rota;
+- `EventAuthorizationService`: resolve a membership e as permissões do usuário;
+- `EventResourceResolverService`: identifica o evento ao qual um recurso pertence;
+- `RequireEventPermissions`: decorator para declarar permissões exigidas;
+- `RequireEventResource`: decorator para indicar o recurso utilizado na resolução do contexto.
+
+Exemplo conceitual:
+
+```ts
+@Roles(RoleName.ADMIN, RoleName.ORGANIZER)
+@RequireEventPermissions(EventPermission.BRACKET_MANAGE)
+@RequireEventResource('categoryId')
+```
+
+Nesse exemplo, o acesso exige um papel global permitido e a permissão contextual `BRACKET_MANAGE` no evento ao qual a categoria pertence.
+
+A resolução contextual permite proteger rotas que recebem identificadores de recursos como:
+
+```text
+eventId
+categoryId
+participantId
+assignmentId
+configurationId
+criterionId
+eventStaffId
+battleId
+roundId
+scorecardId
+```
+
+Quando a rota informa simultaneamente um recurso e um `eventId`, a camada de autorização também verifica a coerência entre eles.
+
+**Importante:** a implementação dessa camada está em evolução e passa por auditoria dos controllers, serviços e fluxos de acesso. A presença dos decorators e guards não significa que todas as rotas já foram auditadas ou que todos os cenários de autorização foram testados.
+
 ---
 
-### 👤 Usuários
+# 👤 Usuários
 
-- Listar usuários.
-- Buscar usuário por ID.
-- Atualizar usuário.
-- Desativar usuário logicamente.
+Funcionalidades implementadas:
 
----
+- listar usuários;
+- buscar usuário por ID;
+- atualizar usuário;
+- desativar usuário logicamente.
 
-### 📅 Eventos
-
-- Criar evento.
-- Listar eventos.
-- Buscar evento por ID.
-- Atualizar evento.
-- Desativar evento.
+A gestão de usuários deve respeitar as restrições de acesso definidas para cada operação.
 
 ---
 
-### 🎧 Staff Members
+# 📅 Eventos
 
-- Criar membro de staff.
-- Listar membros de staff.
-- Buscar membro de staff por ID.
-- Atualizar membro de staff.
-- Desativar membro de staff.
+Funcionalidades:
 
-Papéis operacionais de staff:
+- criar evento;
+- listar eventos;
+- buscar evento por ID;
+- atualizar evento;
+- desativar evento.
+
+A listagem e as operações contextuais devem considerar os vínculos e as permissões do usuário autenticado.
+
+---
+
+# 🎧 Staff Members
+
+O módulo `staff` gerencia o cadastro de profissionais que podem atuar na operação dos eventos.
+
+Funcionalidades:
+
+- criar membro de staff;
+- listar membros;
+- buscar membro por ID;
+- atualizar cadastro;
+- desativar membro logicamente.
+
+Papéis operacionais disponíveis:
 
 ```text
 JUDGE
@@ -146,27 +281,37 @@ ORGANIZER
 STAFF_SUPPORT
 ```
 
----
-
-### 🔗 Event Staff
-
-- Vincular um `StaffMember` a um evento.
-- Definir papel operacional no evento.
-- Informar área, ordem e liderança quando aplicável.
-- Listar staff de um evento.
-- Buscar vínculo específico.
-- Atualizar vínculo.
-- Desativar vínculo logicamente.
+Um `StaffMember` representa o cadastro operacional da pessoa. Seu vínculo com um evento é tratado separadamente por `EventStaff`.
 
 ---
 
-### 🏷️ Categorias
+# 🔗 Event Staff
 
-- Criar categoria vinculada a um evento.
-- Listar categorias de um evento.
-- Buscar categoria por ID.
-- Atualizar categoria.
-- Desativar categoria.
+O modelo `EventStaff` representa a participação de um membro de staff em um evento.
+
+Funcionalidades:
+
+- vincular um `StaffMember` a um evento;
+- definir papel operacional;
+- informar área, ordem e liderança, quando aplicável;
+- listar staff de um evento;
+- buscar vínculo específico;
+- atualizar vínculo;
+- desativar vínculo logicamente.
+
+Para atuar como juiz, é necessário possuir um vínculo operacional válido com papel `JUDGE`, além da atribuição correspondente à categoria.
+
+---
+
+# 🏷️ Categorias
+
+Funcionalidades:
+
+- criar categoria vinculada a um evento;
+- listar categorias de um evento;
+- buscar categoria por ID;
+- atualizar categoria;
+- desativar categoria.
 
 Cada categoria pode possuir:
 
@@ -180,45 +325,51 @@ Cada categoria pode possuir:
 
 ---
 
-### 🕺 Atletas
+# 🕺 Atletas
 
-- Criar atleta.
-- Listar atletas.
-- Buscar atleta por ID.
-- Atualizar atleta.
-- Desativar atleta.
+Funcionalidades:
 
----
+- criar atleta;
+- listar atletas;
+- buscar atleta por ID;
+- atualizar atleta;
+- desativar atleta.
 
-### 👥 Crews
-
-- Criar crew.
-- Listar crews.
-- Buscar crew por ID.
-- Atualizar crew.
-- Desativar crew.
-- Adicionar membro à crew.
-- Remover membro da crew.
+O cadastro de atleta é separado da conta de usuário. A participação em um evento é controlada pelo vínculo de inscrição.
 
 ---
 
-### 📝 Inscrições
+# 👥 Crews
+
+Funcionalidades:
+
+- criar crew;
+- listar crews;
+- buscar crew por ID;
+- atualizar crew;
+- desativar crew;
+- adicionar membro à crew;
+- remover membro da crew.
+
+---
+
+# 📝 Inscrições
 
 O módulo `event-participants` representa a inscrição de um atleta em uma categoria de um evento.
 
 Funcionalidades:
 
-- Criar inscrição.
-- Listar inscrições.
-- Buscar inscrição por ID.
-- Atualizar inscrição.
-- Aprovar inscrição.
-- Reprovar inscrição.
-- Cancelar inscrição.
-- Validar evento, categoria, atleta e crew, quando aplicável.
-- Bloquear inscrição duplicada.
+- criar inscrição;
+- listar inscrições;
+- buscar inscrição por ID;
+- atualizar inscrição;
+- aprovar inscrição;
+- reprovar inscrição;
+- cancelar inscrição;
+- validar evento, categoria, atleta e crew, quando aplicável;
+- bloquear inscrições duplicadas.
 
-A unicidade da inscrição considera:
+A unicidade considera:
 
 ```text
 eventId + categoryId + athleteId
@@ -232,23 +383,23 @@ Constraint Prisma:
 
 ---
 
-## 🧱 Brackets, batalhas e rounds
+# 🧱 Brackets, batalhas e rounds
 
-O módulo `brackets` controla a estrutura eliminatória inicial das categorias.
+O módulo `brackets` controla a estrutura eliminatória das categorias.
 
-### Tipos de bracket
+## Tipos de bracket
 
 ```text
 TOP8
 TOP16
 ```
 
-| Tipo    | Fase inicial    | Batalhas iniciais |
-| ------- | --------------- | ----------------: |
-| `TOP8`  | `QUARTER_FINAL` |                 4 |
-| `TOP16` | `ROUND_OF_16`   |                 8 |
+| Tipo | Fase inicial | Batalhas iniciais |
+|---|---|---:|
+| `TOP8` | `QUARTER_FINAL` | 4 |
+| `TOP16` | `ROUND_OF_16` | 8 |
 
-### Geração de brackets
+## Geração de brackets
 
 A geração de chave:
 
@@ -261,7 +412,7 @@ A geração de chave:
   - `RED`;
   - `BLUE`.
 
-### Status da batalha
+## Status da batalha
 
 Fluxo permitido:
 
@@ -269,29 +420,21 @@ Fluxo permitido:
 PENDING → ONGOING → FINISHED
 ```
 
-Transições inválidas são bloqueadas, incluindo:
-
-```text
-PENDING → FINISHED
-ONGOING → PENDING
-ONGOING → ONGOING
-FINISHED → PENDING
-FINISHED → ONGOING
-```
+Transições inválidas são bloqueadas.
 
 Uma batalha só pode iniciar quando possui exatamente dois competidores ativos.
 
-### Rounds
+## Rounds
 
 Rounds são criados sequencialmente dentro de uma batalha.
 
-Regras implementadas:
+Regras:
 
 - rounds só podem ser criados em batalhas ativas com status `PENDING`;
 - a quantidade deve ser um inteiro maior que zero;
 - rounds são criados inicialmente com status `PENDING`;
 - rounds possuem ordem sequencial;
-- uma batalha não pode possuir duas estruturas ativas de rounds;
+- uma batalha não pode possuir estruturas ativas duplicadas de rounds;
 - não é possível criar rounds em batalha `ONGOING` ou `FINISHED`.
 
 Constraint:
@@ -300,7 +443,7 @@ Constraint:
 @@unique([battleId, order])
 ```
 
-### Status do round
+## Status do round
 
 Fluxo permitido:
 
@@ -311,18 +454,17 @@ PENDING → ONGOING → FINISHED
 Regras adicionais:
 
 - um round só pode iniciar se a batalha estiver `ONGOING`;
-- o primeiro round pode iniciar diretamente quando a batalha está em andamento;
-- um round posterior só pode iniciar após o round anterior ser finalizado;
+- um round posterior só pode iniciar após o anterior ser finalizado;
 - rounds finalizados não podem retornar a estados anteriores;
-- o scorecard só pode ser criado ou submetido para round `ONGOING`.
+- scorecards só podem ser criados ou submetidos conforme as regras de estado do round.
 
 ---
 
-## ⚖️ Julgamento TRIAD
+# ⚖️ Julgamento TRIAD
 
-O módulo `judging` implementa a base de julgamento para batalhas.
+O módulo `judging` implementa a estrutura de julgamento das batalhas.
 
-Ele é composto por:
+Modelos principais:
 
 ```text
 JudgeAssignment
@@ -332,15 +474,14 @@ JudgeScorecard
 JudgeCriterionScore
 ```
 
-### Atribuição de juízes
+## Atribuição de juízes
 
-Um juiz é primeiro vinculado ao evento via `EventStaff` com:
+Um juiz precisa:
 
-```text
-role: JUDGE
-```
-
-Depois, recebe uma atribuição ativa em uma categoria por meio de `JudgeAssignment`.
+1. possuir um `StaffMember` ativo;
+2. estar vinculado ao evento por meio de `EventStaff`;
+3. possuir papel operacional `JUDGE`;
+4. receber uma atribuição ativa na categoria por meio de `JudgeAssignment`.
 
 Funcionalidades:
 
@@ -348,9 +489,9 @@ Funcionalidades:
 - listar juízes de uma categoria;
 - validar vínculo `EventStaff` ativo;
 - validar papel `JUDGE`;
-- validar evento e categoria compatíveis;
+- validar compatibilidade entre evento e categoria;
 - bloquear atribuição duplicada;
-- desativar atribuição por soft delete.
+- desativar atribuição logicamente.
 
 Constraint:
 
@@ -358,13 +499,11 @@ Constraint:
 @@unique([eventStaffId, categoryId])
 ```
 
----
-
-### Configuração de julgamento
+## Configuração de julgamento
 
 Cada categoria pode possuir versões de configuração de julgamento.
 
-Tipos de interface disponíveis:
+Tipos de interface:
 
 ```text
 LEVEL_A
@@ -373,14 +512,14 @@ TRIAD
 CUSTOM
 ```
 
-Finalidades disponíveis:
+Finalidades:
 
 ```text
 BATTLE
 PRESELECTION
 ```
 
-Status disponíveis:
+Status:
 
 ```text
 DRAFT
@@ -388,7 +527,7 @@ PUBLISHED
 ARCHIVED
 ```
 
-Funcionalidades implementadas:
+Funcionalidades:
 
 - criar configuração em `DRAFT`;
 - criar critérios em uma configuração de rascunho;
@@ -398,28 +537,28 @@ Funcionalidades implementadas:
 - desativar critério;
 - criar nova versão a partir de uma configuração;
 - publicar configuração;
-- arquivar automaticamente versão publicada anterior da mesma categoria e finalidade;
-- impedir edição de configuração/critério publicada;
+- arquivar automaticamente a versão publicada anterior da mesma categoria e finalidade;
+- impedir edição de configuração ou critério publicado;
 - validar pesos antes da publicação.
 
 Regras de publicação:
 
 - deve existir pelo menos um critério ativo;
 - a soma dos pesos ativos deve ser igual a `100.00`;
-- a configuração publicada deve ser ativa;
+- a configuração publicada deve estar ativa;
 - configurações publicadas são imutáveis;
-- publicar nova versão arquiva a versão anterior publicada da mesma categoria e finalidade.
+- a publicação de uma nova versão arquiva a versão anterior da mesma categoria e finalidade.
 
-Exemplo TRIAD:
+Exemplo de configuração TRIAD:
 
-| Código           | Nome                     |       Peso |
-| ---------------- | ------------------------ | ---------: |
-| `PHYSICAL`       | Qualidade Física         |      33.34 |
-| `ARTISTIC`       | Qualidade Artística      |      33.33 |
-| `INTERPRETATIVE` | Qualidade Interpretativa |      33.33 |
-| **Total**        |                          | **100.00** |
+| Código | Nome | Peso |
+|---|---|---:|
+| `PHYSICAL` | Qualidade Física | 33.34 |
+| `ARTISTIC` | Qualidade Artística | 33.33 |
+| `INTERPRETATIVE` | Qualidade Interpretativa | 33.33 |
+| **Total** | | **100.00** |
 
-Constraints relevantes:
+Constraints:
 
 ```prisma
 @@unique([categoryId, purpose, version])
@@ -427,56 +566,54 @@ Constraints relevantes:
 @@unique([judgingConfigurationId, order])
 ```
 
----
-
-### Scorecards e notas
+## Scorecards e notas
 
 Um scorecard representa a avaliação de um juiz para um round específico.
 
-O modelo relaciona:
+Relacionamento conceitual:
 
 ```text
 JudgeAssignment
-→ JudgeScorecard
-→ Round
-→ JudgingConfiguration
-→ JudgeCriterionScore
-→ BattleCompetitor
-→ JudgeCriterion
+  → JudgeScorecard
+    → Round
+    → JudgingConfiguration
+    → JudgeCriterionScore
+      → BattleCompetitor
+      → JudgeCriterion
 ```
 
-Status do scorecard:
+Status:
 
 ```text
 DRAFT
 SUBMITTED
 ```
 
-#### Criação de scorecard
+### Criação de scorecard
 
-A criação de scorecard valida:
+A criação valida:
 
 - round existente e ativo;
 - batalha em `ONGOING`;
 - round em `ONGOING`;
 - batalha com exatamente dois competidores ativos;
-- `JudgeAssignment` ativa;
-- juiz ativo no mesmo evento e categoria;
-- configuração ativa `TRIAD`, `BATTLE` e `PUBLISHED`;
+- atribuição de juiz ativa;
+- juiz ativo e vinculado ao evento e à categoria;
+- configuração de julgamento ativa, publicada e compatível com a finalidade;
 - critérios ativos na configuração;
-- uma nota por combinação de competidor e critério;
-- nota dentro da escala configurada no critério.
+- notas correspondentes aos competidores e critérios;
+- valores dentro da escala configurada.
 
-Para uma batalha com dois competidores e configuração TRIAD com três critérios:
+Para uma batalha com dois competidores e uma configuração TRIAD com três critérios:
 
 ```text
 2 competidores × 3 critérios = 6 notas
 ```
 
-O scorecard é criado em:
+O scorecard é criado com status:
 
 ```text
-status: DRAFT
+DRAFT
 ```
 
 Constraints:
@@ -486,12 +623,7 @@ Constraints:
 @@unique([judgeScorecardId, battleCompetitorId, judgeCriterionId])
 ```
 
-Essas constraints garantem:
-
-- apenas um scorecard por atribuição de juiz e round;
-- apenas uma nota para cada combinação de scorecard, competidor e critério.
-
-#### Edição de notas
+### Edição de notas
 
 Enquanto o scorecard estiver em `DRAFT`:
 
@@ -500,15 +632,9 @@ Enquanto o scorecard estiver em `DRAFT`:
 - o critério deve pertencer à configuração vinculada;
 - a nova nota deve respeitar `minScore` e `maxScore`.
 
-Após submissão:
+Após a submissão, as notas tornam-se imutáveis.
 
-```text
-SUBMITTED
-```
-
-as notas tornam-se imutáveis.
-
-#### Submissão de scorecard
+### Submissão
 
 A submissão valida:
 
@@ -527,55 +653,57 @@ Quando válido:
 DRAFT → SUBMITTED
 ```
 
-e o campo `submittedAt` é preenchido.
+O campo `submittedAt` é preenchido.
 
 ---
 
-## 📌 Estado atual do backend
+# 📌 Estado atual do backend
 
-O backend possui uma base administrativa, operacional e de julgamento consolidada, com fluxos principais validados manualmente via Swagger.
+O backend possui módulos funcionais para administração de eventos, inscrições, brackets e julgamento. A camada de autorização contextual está em fase de consolidação e auditoria.
 
-| Story  | Descrição                                                | Estado                 |
-| ------ | -------------------------------------------------------- | ---------------------- |
-| US1.1  | Setup de projeto backend com NestJS, PostgreSQL e Prisma | Concluída              |
-| US1.4  | Autenticação com JWT                                     | Concluída              |
-| US1.5  | Perfis e papéis com RBAC                                 | Concluída              |
-| US1.6  | CRUD básico de usuários administrativos                  | Concluída              |
-| US2.1  | Cadastro de eventos                                      | Concluída              |
-| US2.2  | Gestão de staff do evento                                | Parcialmente concluída |
-| US2.3  | Cadastro de categorias de batalha                        | Concluída              |
-| US2.4  | Cadastro de atletas                                      | Concluída              |
-| US2.5  | Cadastro de crews e membros                              | Concluída              |
-| US3.1  | Inscrição em categorias                                  | Concluída              |
-| US3.2  | Aprovação de inscrições                                  | Concluída              |
-| US4.1  | Geração de chaves TOP8/TOP16                             | Concluída              |
-| US4.2  | Visualização da chave                                    | Concluída              |
-| US4.3  | Controle de status de batalhas                           | Concluída              |
-| US4.4  | Criação, consulta e operação de rounds                   | Concluída              |
-| US5.1  | Cadastro de juízes e atribuições                         | Concluída              |
-| US5.2  | Configuração de critérios TRIAD                          | Concluída              |
-| US5.1b | Scorecard do juiz por round                              | Concluída              |
-| US5.3  | Painel de julgamento com sliders (v1) — backend/API      | Concluída              |
-| US5.5  | Cálculo de vencedor da batalha                           | Pendente               |
-| US5.4  | Pré-seleção por categoria                                | Pendente               |
-| US6.1  | Dashboard da mesa                                        | Pendente               |
-| US6.2  | Dashboard público                                        | Pendente               |
-| US6.3  | Atualização em tempo real via WebSocket                  | Pendente               |
+| Story | Descrição | Estado |
+|---|---|---|
+| US1.1 | Setup backend com NestJS, PostgreSQL e Prisma | Concluída |
+| US1.4 | Autenticação com JWT | Concluída |
+| US1.5 | Perfis e papéis com RBAC | Concluída |
+| US1.6 | CRUD básico de usuários | Concluída |
+| US2.1 | Cadastro de eventos | Concluída |
+| US2.2 | Gestão de staff do evento | Parcialmente concluída |
+| US2.3 | Cadastro de categorias | Concluída |
+| US2.4 | Cadastro de atletas | Concluída |
+| US2.5 | Cadastro de crews e membros | Concluída |
+| US3.1 | Inscrição em categorias | Concluída |
+| US3.2 | Aprovação de inscrições | Concluída |
+| US4.1 | Geração de chaves TOP8/TOP16 | Concluída |
+| US4.2 | Visualização da chave | Concluída |
+| US4.3 | Controle de status de batalhas | Concluída |
+| US4.4 | Criação, consulta e operação de rounds | Concluída |
+| US5.1 | Cadastro de juízes e atribuições | Concluída |
+| US5.2 | Configuração de critérios TRIAD | Concluída |
+| US5.1b | Scorecard do juiz por round | Concluída |
+| US5.3 | Painel de julgamento — backend/API | Concluída |
+| — | Memberships e permissões contextuais por evento | Em consolidação |
+| — | Auditoria de autorização dos controllers | Em andamento |
+| US5.5 | Cálculo de vencedor da batalha | Pendente |
+| US5.4 | Pré-seleção por categoria | Pendente |
+| US6.1 | Dashboard da mesa | Pendente |
+| US6.2 | Dashboard público | Pendente |
+| US6.3 | Atualização em tempo real via WebSocket | Pendente |
 
-> A interface Angular do painel visual com sliders ainda depende da US1.2. A US5.3 está concluída no escopo de backend/API: criação, carregamento, edição e submissão de scorecards.
+> A US5.3 está concluída no escopo de backend/API: criação, carregamento, edição e submissão de scorecards. A interface Angular do painel visual com sliders ainda depende da implementação frontend.
 
 ---
 
-## 🧪 Fluxos manuais validados
+# 🧪 Fluxos manuais validados
 
-Os seguintes fluxos foram testados manualmente via Swagger:
+Os fluxos abaixo foram testados manualmente durante o desenvolvimento. A validação da autorização contextual por evento deve ser considerada uma etapa separada, ainda em andamento.
 
-### Segurança e administração
+## Segurança e administração
 
 - registro e login com JWT;
 - autenticação com Bearer Token;
 - RBAC com perfis distintos;
-- bloqueio de `ATHLETE` em rota administrativa;
+- bloqueio de perfil `ATHLETE` em rota administrativa;
 - acesso de `ADMIN` a endpoints protegidos;
 - CRUD administrativo de usuários;
 - CRUD de eventos;
@@ -584,17 +712,17 @@ Os seguintes fluxos foram testados manualmente via Swagger:
 - gestão de staff;
 - vínculos de staff em eventos.
 
-### Inscrições e brackets
+## Inscrições e brackets
 
 - criação de inscrição;
 - bloqueio de inscrição duplicada com `409 Conflict`;
-- aprovação, reprovação e cancelamento de inscrição;
+- aprovação, reprovação e cancelamento;
 - geração de chave `TOP8`;
 - geração de chave `TOP16`;
 - visualização de chave por evento e categoria;
 - persistência de competidores `RED` e `BLUE`;
 - transição de batalha `PENDING → ONGOING → FINISHED`;
-- bloqueio de transições inválidas de batalha;
+- bloqueio de transições inválidas;
 - criação sequencial de rounds;
 - listagem de rounds em ordem crescente;
 - bloqueio de criação duplicada de rounds;
@@ -603,12 +731,12 @@ Os seguintes fluxos foram testados manualmente via Swagger:
 - bloqueio de início de round quando a batalha não está em andamento;
 - bloqueio de início de round posterior sem finalização do anterior.
 
-### Julgamento
+## Julgamento
 
 - criação de `JudgeAssignment`;
-- bloqueio de atribuição duplicada de juiz;
+- bloqueio de atribuição duplicada;
 - desativação lógica de atribuição;
-- criação de configuração de julgamento em `DRAFT`;
+- criação de configuração em `DRAFT`;
 - criação, edição, reordenação e desativação de critérios;
 - publicação com pesos somando `100.00`;
 - versionamento e clonagem de configuração;
@@ -629,15 +757,22 @@ Os seguintes fluxos foram testados manualmente via Swagger:
 
 ---
 
-## 🧪 Dados de teste utilizados
+# 🧪 Dados de teste
 
-O ambiente local foi validado com uma categoria de Breaking, bracket `TOP8`, batalha em andamento, round em andamento, juíza atribuída e configuração TRIAD publicada.
+O ambiente local foi utilizado para validar um fluxo de julgamento com:
 
-Exemplo do fluxo validado:
+- categoria de Breaking;
+- bracket `TOP8`;
+- batalha em andamento;
+- round em andamento;
+- juiz vinculado ao evento e atribuído à categoria;
+- configuração TRIAD publicada.
+
+Fluxo de referência:
 
 ```text
 Categoria ativa
-  → 8 inscrições aprovadas
+  → Inscrições aprovadas
   → Bracket TOP8 gerado
   → Batalha com RED e BLUE
   → Batalha ONGOING
@@ -645,21 +780,23 @@ Categoria ativa
   → JudgeAssignment ativa
   → Configuração TRIAD BATTLE PUBLISHED
   → Scorecard DRAFT criado
-  → 6 notas persistidas
+  → Notas persistidas
   → Nota editada
   → Scorecard SUBMITTED
   → Edição bloqueada
 ```
 
+Os dados de teste devem ser tratados como dados exclusivos do ambiente de desenvolvimento. Não utilizar credenciais de teste em produção.
+
 ---
 
-## 🧪 Padrões adotados
+# 🧪 Padrões adotados
 
-### ✅ Validação
+## Validação
 
-As entradas usam DTOs com `class-validator` e `ValidationPipe`.
+As entradas utilizam DTOs com `class-validator` e `ValidationPipe`.
 
-Configuração global recomendada:
+Configuração global:
 
 ```ts
 app.useGlobalPipes(
@@ -671,48 +808,48 @@ app.useGlobalPipes(
 );
 ```
 
-Princípios aplicados:
+Princípios:
 
 - payloads inválidos são rejeitados;
+- propriedades não permitidas são bloqueadas;
 - UUIDs de rota são validados;
 - enums são validados;
-- notas possuem validação de formato e de limites;
-- regras contextuais são validadas no service.
+- notas respeitam os limites definidos;
+- regras contextuais são validadas na camada de serviço.
 
-No NestJS, pipes podem transformar e validar dados antes da execução do handler; `ValidationPipe` integra-se ao `class-validator` para validação declarativa por decorators. [59]
+## Autenticação e autorização
 
----
+A autenticação identifica o usuário por meio do JWT.
 
-### 🔐 Autenticação e RBAC
+A autorização combina:
 
-A autenticação usa JWT e a autorização utiliza guards com decorator de papéis.
+- guards globais de autenticação;
+- RBAC para restrições por papel;
+- memberships para vínculos com eventos;
+- permissões contextuais para operações específicas;
+- resolução de recursos para identificar o evento relacionado;
+- validações de domínio nos services.
 
-Exemplo:
+A autorização no guard não substitui as validações de integridade e propriedade dos recursos realizadas pelos serviços.
 
-```ts
-@Roles(RoleName.ADMIN, RoleName.ORGANIZER)
-```
+## Swagger e OpenAPI
 
-A regra de negócio também é validada no service, especialmente para assegurar:
-
-- juiz ativo;
-- vínculo válido no evento;
-- atribuição válida na categoria;
-- compatibilidade entre categoria, batalha, round e configuração de julgamento.
-
----
-
-### 📘 Swagger e OpenAPI
-
-O Swagger está disponível em:
+Com a aplicação em execução, a documentação está disponível em:
 
 ```text
 http://localhost:3000/docs
 ```
 
-A documentação é gerada com decorators do NestJS e organizada por tags de domínio.
+A documentação utiliza decorators do NestJS e descreve:
 
-Tags atuais:
+- endpoints;
+- parâmetros;
+- DTOs;
+- schemas;
+- códigos de resposta;
+- autenticação Bearer Token.
+
+Tags de domínio incluem:
 
 ```text
 auth
@@ -730,15 +867,11 @@ Judging Configurations
 Judge Scorecards
 ```
 
-O OpenAPI descreve APIs REST de forma independente de linguagem, e o NestJS gera a especificação a partir dos decorators das rotas, DTOs, parâmetros e respostas. [150][462]
+## Soft delete
 
----
+Os principais módulos utilizam `isActive: false` para desativação lógica, preservando o histórico de registros e relacionamentos.
 
-### ♻️ Soft delete
-
-Os principais módulos usam `isActive: false` para desativação lógica em vez de remoção física.
-
-Essa estratégia é usada para preservar histórico de:
+Essa estratégia é aplicada, conforme o modelo, a:
 
 - usuários;
 - eventos;
@@ -752,12 +885,10 @@ Essa estratégia é usada para preservar histórico de:
 - batalhas;
 - rounds;
 - atribuições de juízes;
-- configurações e critérios aplicáveis;
+- configurações e critérios;
 - scorecards.
 
----
-
-### 🗃️ Prisma e integridade
+## Prisma e integridade
 
 O Prisma é responsável pela modelagem relacional, acesso ao banco e constraints.
 
@@ -777,11 +908,11 @@ Exemplos de constraints relevantes:
 @@unique([judgeScorecardId, battleCompetitorId, judgeCriterionId])
 ```
 
-Essas constraints complementam as validações do service e protegem a integridade mesmo em cenários de concorrência.
+As constraints complementam as validações de serviço e ajudam a preservar a integridade dos dados em cenários concorrentes.
 
-### 🔄 Fluxo após alterações no schema
+## Migrations
 
-Após alterar `prisma/schema.prisma`:
+Após alterações em `prisma/schema.prisma`:
 
 ```bash
 npx prisma format
@@ -789,21 +920,21 @@ npx prisma migrate dev --name nome-da-migration
 npx prisma generate
 ```
 
-Em desenvolvimento, migrations representam mudanças versionadas no contrato e no banco. Após mudanças no schema, o Prisma Client deve ser regenerado para refletir models, enums, relações e tipos atualizados.
+As migrations versionam as alterações do banco e permitem manter o schema alinhado entre ambientes.
 
 ---
 
-## ▶️ Como rodar o projeto
+# ▶️ Como executar o projeto
 
-### 1. Instalar dependências
+## 1. Instalar dependências
 
 ```bash
 npm install
 ```
 
-### 2. Configurar variáveis de ambiente
+## 2. Configurar variáveis de ambiente
 
-Crie um arquivo `.env` na raiz do projeto:
+Crie um arquivo `.env` na raiz do backend:
 
 ```env
 DATABASE_URL="postgresql://user:password@localhost:5432/triad_db"
@@ -811,50 +942,43 @@ JWT_SECRET="sua_chave_jwt"
 PORT=3000
 ```
 
-### 3. Aplicar migrations e gerar Prisma Client
+Utilize credenciais próprias para cada ambiente. Não versione arquivos `.env` ou segredos no Git.
+
+## 3. Aplicar migrations
 
 ```bash
 npx prisma migrate dev
 npx prisma generate
 ```
 
-### 4. Executar em desenvolvimento
+## 4. Executar em desenvolvimento
 
 ```bash
 npm run start:dev
 ```
 
----
-
-## 📚 Swagger
-
-Com a aplicação rodando:
+## 5. Acessar a documentação
 
 ```text
 http://localhost:3000/docs
 ```
 
-A interface permite:
-
-- visualizar endpoints;
-- inspecionar schemas;
-- autenticar com Bearer Token;
-- executar requisições;
-- validar respostas e erros;
-- testar fluxos de negócio manualmente.
+A aplicação utiliza o prefixo global `/api/v1` para as rotas da API, conforme a configuração atual.
 
 ---
 
-## 🌐 Principais endpoints
+# 🌐 Principais endpoints
 
-### 🔐 Autenticação
+Os caminhos abaixo representam os endpoints dos controllers. Em requisições HTTP, considere o prefixo global `/api/v1`.
+
+## Autenticação
 
 ```http
 POST /auth/register
 POST /auth/login
 ```
 
-### 👤 Usuários
+## Usuários
 
 ```http
 GET   /users
@@ -863,7 +987,7 @@ PATCH /users/{id}
 PATCH /users/{id}/deactivate
 ```
 
-### 📅 Eventos
+## Eventos
 
 ```http
 POST  /events
@@ -873,7 +997,7 @@ PATCH /events/{id}
 PATCH /events/{id}/deactivate
 ```
 
-### 🎧 Staff e vínculos
+## Staff e vínculos
 
 ```http
 POST  /staff-members
@@ -889,7 +1013,7 @@ PATCH /events/{eventId}/staff/{id}
 PATCH /events/{eventId}/staff/{id}/deactivate
 ```
 
-### 📝 Inscrições
+## Inscrições
 
 ```http
 POST  /event-participants
@@ -901,7 +1025,7 @@ PATCH /event-participants/{id}/reject
 PATCH /event-participants/{id}/cancel
 ```
 
-### 🧱 Brackets, batalhas e rounds
+## Brackets, batalhas e rounds
 
 ```http
 POST  /brackets/generate
@@ -915,7 +1039,7 @@ GET   /brackets/battles/{battleId}/rounds
 PATCH /brackets/rounds/{roundId}/status
 ```
 
-### ⚖️ Atribuição de juízes
+## Atribuição de juízes
 
 ```http
 POST  /judge-assignments/category/{categoryId}
@@ -923,7 +1047,7 @@ GET   /judge-assignments/category/{categoryId}
 PATCH /judge-assignments/category/{categoryId}/{assignmentId}/deactivate
 ```
 
-### ⚙️ Configurações de julgamento
+## Configurações de julgamento
 
 ```http
 POST   /judging-configurations/category/{categoryId}
@@ -939,7 +1063,7 @@ POST   /judging-configurations/{configurationId}/publish
 POST   /judging-configurations/{configurationId}/versions
 ```
 
-### 📝 Scorecards
+## Scorecards
 
 ```http
 POST  /rounds/{roundId}/scorecards
@@ -950,56 +1074,84 @@ PATCH /scorecards/{scorecardId}/criterion-scores/{criterionScoreId}
 POST  /scorecards/{scorecardId}/submit
 ```
 
+> A lista é uma referência dos principais endpoints. Consulte o Swagger para conferir os contratos, parâmetros e respostas efetivamente expostos pela versão em execução.
+
 ---
 
-## 🧰 Qualidade e manutenção
+# 🧰 Qualidade e manutenção
 
-Práticas adotadas ou recomendadas:
+Práticas adotadas:
 
 - DTOs para validação e documentação;
 - `ValidationPipe` global;
 - services com regras de negócio centralizadas;
 - separação modular por domínio;
-- JWT e RBAC;
+- autenticação JWT;
+- RBAC e autorização contextual por evento;
 - soft delete para preservação de histórico;
 - constraints compostas no banco;
 - transações Prisma para operações dependentes;
-- documentação OpenAPI centralizada;
+- documentação OpenAPI;
 - testes manuais via Swagger;
-- response DTOs para contratos claros;
-- migrations versionadas via Prisma;
+- migrations versionadas;
 - validação de estados de batalha, round e scorecard;
 - imutabilidade após publicação de configuração e submissão de scorecard.
 
+## Verificações recomendadas antes de concluir uma alteração
+
+```bash
+npx tsc --noEmit
+npm run build
+```
+
+Além da compilação, alterações na autorização devem ser verificadas com testes HTTP que contemplem:
+
+- usuário sem autenticação;
+- usuário autenticado sem papel global permitido;
+- usuário sem membership no evento;
+- membership suspensa ou revogada;
+- organizador `OWNER`;
+- organizador `COLLABORATOR`;
+- juiz atribuído e não atribuído;
+- usuário com vínculo em outro evento;
+- tentativa de acessar recurso pertencente a outro evento;
+- tentativa de combinar `eventId` com recurso de outro evento;
+- usuário `ADMIN`.
+
+A compilação confirma consistência de tipos e construção da aplicação, mas não comprova que as regras de autorização estão corretas.
+
 ---
 
-## 📝 Próximos passos
+# 📝 Próximos passos
 
-As próximas entregas prioritárias do backlog são:
+Prioridades de evolução do backend:
 
-1. **US5.5 — Cálculo de vencedor da batalha**
+1. **Consolidar autorização contextual**
+   - revisar controllers e decorators;
+   - validar permissões por operação;
+   - garantir coerência entre recursos e eventos;
+   - testar os diferentes níveis de membership;
+   - revisar possíveis acessos indevidos entre eventos.
+
+2. **US5.5 — Cálculo de vencedor**
    - consolidar avaliações submetidas;
    - definir critério de decisão e desempate;
    - persistir resultado de round e batalha.
 
-2. **US1.2 — Setup do frontend Angular + Tailwind**
-   - iniciar interface administrativa;
-   - implementar painel visual de juiz com sliders TRIAD;
-   - consumir endpoints de scorecards.
-
 3. **US4.5 — Avanço automático na chave**
    - avançar vencedor para a próxima fase;
-   - depender do resultado consolidado da batalha.
+   - integrar com o resultado consolidado da batalha.
 
-4. **US6.1 e US6.2 — Dashboards**
-   - dashboard de mesa;
+4. **US5.4 — Pré-seleção por categoria**
+   - implementar classificação Top N;
+   - tratar categorias com participantes acima da capacidade inicial da chave.
+
+5. **US6.1 e US6.2 — Dashboards**
+   - dashboard da mesa;
    - dashboard público/telão.
 
-5. **US6.3 — Atualização em tempo real**
+6. **US6.3 — Atualização em tempo real**
    - WebSocket para atualizações de julgamento, mesa e telão.
-
-6. **US5.4 — Pré-seleção por categoria**
-   - classificação Top N quando houver mais participantes aprovados do que vagas na chave.
 
 7. **US5.6 e US7.4 — Auditoria**
    - trilha de eventos de julgamento;
@@ -1007,24 +1159,29 @@ As próximas entregas prioritárias do backlog são:
 
 ---
 
-## 📌 Observações finais
+# 📌 Visão geral
 
-O backend TRIAD já possui uma base funcional para organizar um evento de Breaking desde o cadastro administrativo até a avaliação estruturada de um round por um juiz.
+A TRIAD API fornece a base backend para administrar eventos competitivos de dança e executar seus principais fluxos operacionais.
 
-No estado atual, estão consolidados:
+O fluxo funcional já desenvolvido contempla:
 
 ```text
-Autenticação e RBAC
-→ Eventos, categorias, atletas e crews
-→ Inscrições e aprovação
-→ Brackets TOP8/TOP16
-→ Batalhas e rounds operacionais
-→ Juízes e atribuições
-→ Configurações TRIAD versionadas e publicadas
-→ Scorecards por round
-→ Notas por competidor e critério
-→ Edição em rascunho
-→ Submissão e bloqueio de alterações
+Autenticação
+  → Usuários e papéis
+  → Eventos e memberships
+  → Categorias
+  → Atletas e crews
+  → Inscrições e aprovação
+  → Brackets TOP8/TOP16
+  → Batalhas e rounds
+  → Staff e atribuições de juízes
+  → Configurações TRIAD versionadas
+  → Scorecards por round
+  → Notas por competidor e critério
+  → Edição em rascunho
+  → Submissão e bloqueio de alterações
 ```
 
-O próximo marco funcional é consolidar scorecards submetidos para determinar vencedores de rounds e batalhas.
+O próximo marco técnico é consolidar a autorização contextual por evento e garantir que cada operação respeite o papel, a membership e a propriedade do recurso acessado.
+
+Em seguida, a evolução funcional seguirá para o cálculo de vencedores, avanço automático nas chaves, pré-seleção e dashboards operacionais.
