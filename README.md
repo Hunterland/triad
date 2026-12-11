@@ -2,36 +2,39 @@
 
 **Organizando batalhas. Conectando pessoas. Fortalecendo a cultura Hip Hop.**
 
-O **TRIAD** é um projeto de plataforma para organizar e gerenciar competições de dança, com foco em batalhas de Breaking e na cultura Hip Hop.
+O **TRIAD** é uma plataforma em desenvolvimento para organização e gerenciamento de competições de dança, com foco em batalhas de Breaking e na cultura Hip Hop.
 
-A proposta é reunir, em um único lugar, as principais etapas de uma competição: desde a organização dos eventos e as inscrições dos participantes até a formação das chaves, a atuação dos juízes e o registro das avaliações.
+A proposta é centralizar as principais etapas de uma competição em um único ambiente, facilitando o trabalho de organizadores, atletas, crews e juízes — desde a criação dos eventos e inscrições até a formação das chaves e o processo de julgamento.
 
-## 🎯 O que o TRIAD busca resolver?
+## 🎯 Sobre o projeto
 
-Organizar uma competição exige coordenar atletas, equipes, categorias, inscrições, juízes e resultados. O TRIAD busca simplificar esse processo, centralizando informações e estruturando as etapas necessárias para uma competição mais organizada e transparente.
+Organizar uma competição de dança envolve muito mais do que realizar batalhas. É necessário coordenar participantes, categorias, equipes, inscrições, juízes e avaliações.
+
+O TRIAD nasce com o propósito de tornar esse processo mais organizado, integrado e transparente, utilizando a tecnologia para simplificar a gestão e apoiar quem faz a cultura acontecer.
 
 ## ✨ Principais funcionalidades
 
-- 📅 **Gestão de eventos:** organização de competições e suas categorias.
+- 📅 **Gestão de eventos:** criação e organização de competições e categorias.
 - 🕺 **Atletas e crews:** cadastro e gerenciamento de participantes individuais e equipes.
-- 📝 **Inscrições:** acompanhamento e aprovação dos participantes.
-- 🏁 **Chaves e batalhas:** organização de confrontos eliminatórios e acompanhamento das etapas da competição.
-- ⚖️ **Sistema de julgamento:** gerenciamento de juízes, critérios de avaliação e registro de notas.
-- 🔐 **Controle de acesso:** organização das permissões de acordo com os papéis dos usuários.
+- 📝 **Inscrições:** acompanhamento, aprovação e organização dos participantes.
+- 🏁 **Chaves e batalhas:** geração de brackets e acompanhamento das etapas eliminatórias.
+- ⚖️ **Julgamento TRIAD:** gerenciamento de juízes, critérios de avaliação e registro de notas.
+- 🔐 **Gestão de acessos:** controle de permissões para organizadores, juízes, staff e atletas.
 
-## 🚧 Em desenvolvimento
+## 🚧 Status do desenvolvimento
 
-O TRIAD está em desenvolvimento, com sua estrutura de gerenciamento e julgamento sendo construída progressivamente. A próxima evolução envolve ampliar o fluxo de resultados das batalhas e desenvolver os painéis visuais para a operação dos eventos.
+O TRIAD está em desenvolvimento ativo.
 
-## 🌍 Propósito
+Sua estrutura principal de gerenciamento de eventos, inscrições, chaves e julgamento já está sendo construída. As próximas etapas incluem a consolidação dos resultados das batalhas, o avanço automático dos competidores nas chaves e o desenvolvimento dos painéis visuais para a operação dos eventos.
 
-Mais do que organizar informações, o TRIAD busca contribuir para a evolução da gestão de competições de dança, oferecendo uma base para processos mais organizados, avaliações estruturadas e uma experiência melhor para quem participa e organiza esses eventos.
+## 🌍 Nosso propósito
 
-O projeto une **tecnologia, organização e cultura Hip Hop** em uma solução pensada para as necessidades do cenário competitivo.
+Acreditamos que a cultura Hip Hop merece ferramentas que acompanhem sua evolução.
+
+O TRIAD busca contribuir para o fortalecimento do cenário competitivo, oferecendo uma solução que valoriza a organização, a transparência e a experiência de todos os envolvidos.
+
+Mais do que um sistema de gerenciamento, é um projeto que conecta **tecnologia, cultura e competição**.
 
 ---
 
-**Desenvolvido por [Hunterland](https://github.com/Hunterland)**
-
-[![GitHub](https://img.shields.io/badge/GitHub-Hunterland-181717?style=flat&logo=github)](https://github.com/Hunterland)
-[![Projeto](https://img.shields.io/badge/Projeto-Em%20desenvolvimento-orange?style=flat)](https://github.com/Hunterland/triad)
+**Desenvolvido por [Alan Barroncas](https://www.linkedin.com/in/alan-barroncas95/)**
