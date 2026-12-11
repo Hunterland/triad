@@ -72,7 +72,7 @@ export class JudgeScorecardController {
     @Req() request: RequestWithUser,
     @Body() dto: CreateJudgeScorecardDto,
   ) {
-    return this.service.createForRound(roundId, request.user.userId, dto);
+    return this.service.createForRound(roundId, request.user.id, dto);
   }
 
   @Get('rounds/:roundId/scorecards')
@@ -99,7 +99,7 @@ export class JudgeScorecardController {
     @Param('roundId', new ParseUUIDPipe()) roundId: string,
     @Req() request: RequestWithUser,
   ) {
-    return this.service.findByRound(roundId, request.user.userId);
+    return this.service.findByRound(roundId, request.user.id);
   }
 
   @Get('scorecards/:scorecardId')
@@ -127,7 +127,7 @@ export class JudgeScorecardController {
     @Param('scorecardId', new ParseUUIDPipe()) scorecardId: string,
     @Req() request: RequestWithUser,
   ) {
-    return this.service.findOne(scorecardId, request.user.userId);
+    return this.service.findOne(scorecardId, request.user.id);
   }
 
   @Patch('scorecards/:scorecardId/criterion-scores/:criterionScoreId')
@@ -171,7 +171,7 @@ export class JudgeScorecardController {
     return this.service.updateCriterionScore(
       scorecardId,
       criterionScoreId,
-      request.user.userId,
+      request.user.id,
       dto,
     );
   }
@@ -207,6 +207,6 @@ export class JudgeScorecardController {
     @Param('scorecardId', new ParseUUIDPipe()) scorecardId: string,
     @Req() request: RequestWithUser,
   ) {
-    return this.service.submit(scorecardId, request.user.userId);
+    return this.service.submit(scorecardId, request.user.id);
   }
 }

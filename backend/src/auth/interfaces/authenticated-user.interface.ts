@@ -1,7 +1,7 @@
 import { RoleName } from '@prisma/client';
 
 export interface AuthenticatedUser {
-  userId: string;
+  id: string;
   email: string;
   roles: RoleName[];
 }
