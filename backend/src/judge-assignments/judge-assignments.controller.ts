@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
@@ -21,7 +22,6 @@ import {
 } from '@nestjs/swagger';
 import { RoleName } from '@prisma/client';
 import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
-import { Roles } from '../auth/roles.decorator';
 import {
   RequireEventPermissions,
   RequireEventResource,
@@ -36,6 +36,7 @@ interface AuthenticatedRequest {
 }
 
 @ApiTags('Judge Assignments')
+@ApiBearerAuth('Bearer')
 @Controller('judge-assignments')
 export class JudgeAssignmentsController {
   constructor(
@@ -43,7 +44,6 @@ export class JudgeAssignmentsController {
   ) {}
 
   @Post('category/:categoryId')
-  @Roles(RoleName.ADMIN, RoleName.ORGANIZER)
   @RequireEventPermissions(EventPermission.JUDGE_ASSIGN)
   @RequireEventResource('categoryId')
   @ApiOperation({
@@ -81,7 +81,6 @@ export class JudgeAssignmentsController {
   }
 
   @Get('category/:categoryId')
-  @Roles(RoleName.ADMIN, RoleName.ORGANIZER, RoleName.JUDGE)
   @RequireEventPermissions(EventPermission.EVENT_READ)
   @RequireEventResource('categoryId')
   @ApiOperation({
@@ -115,7 +114,6 @@ export class JudgeAssignmentsController {
   }
 
   @Patch('category/:categoryId/:assignmentId/deactivate')
-  @Roles(RoleName.ADMIN, RoleName.ORGANIZER)
   @RequireEventPermissions(EventPermission.JUDGE_ASSIGN)
   @RequireEventResource('assignmentId')
   @ApiOperation({
