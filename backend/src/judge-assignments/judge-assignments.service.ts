@@ -1,10 +1,18 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, StaffRole } from '@prisma/client';
+import {
+  EventMembershipRole,
+  MembershipStatus,
+  Prisma,
+  RoleName,
+  StaffRole,
+} from '@prisma/client';
+import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateJudgeAssignmentDto } from './dto/create-judge-assignment.dto';
 import { JudgeAssignmentResponseDto } from './dto/judge-assignment-response.dto';
@@ -109,11 +117,16 @@ export class JudgeAssignmentsService {
 
   async findByCategory(
     categoryId: string,
+    user: AuthenticatedUser,
   ): Promise<JudgeAssignmentResponseDto[]> {
     const category = await this.prisma.category.findFirst({
       where: {
         id: categoryId,
         isActive: true,
+      },
+      select: {
+        id: true,
+        eventId: true,
       },
     });
 
@@ -121,18 +134,60 @@ export class JudgeAssignmentsService {
       throw new NotFoundException('Categoria não encontrada ou inativa.');
     }
 
-    const assignments = await this.prisma.judgeAssignment.findMany({
-      where: {
-        categoryId,
+    const isAdmin = user.roles.includes(RoleName.ADMIN);
+
+    let isJudge = false;
+
+    if (!isAdmin) {
+      const membership = await this.prisma.eventMembership.findFirst({
+        where: {
+          userId: user.id,
+          eventId: category.eventId,
+          status: MembershipStatus.ACTIVE,
+        },
+        select: {
+          role: true,
+        },
+      });
+
+      if (!membership) {
+        throw new ForbiddenException(
+          'Você não possui vínculo ativo com este evento.',
+        );
+      }
+
+      if (membership.role === EventMembershipRole.ORGANIZER) {
+        // Organizador autorizado: visualiza todas as atribuições do evento.
+        isJudge = false;
+      } else if (membership.role === EventMembershipRole.JUDGE) {
+        // Juiz autorizado: visualiza somente suas próprias atribuições.
+        isJudge = true;
+      } else {
+        throw new ForbiddenException(
+          'Seu perfil não possui permissão para consultar atribuições de juízes.',
+        );
+      }
+    }
+
+    const where: Prisma.JudgeAssignmentWhereInput = {
+      categoryId,
+      isActive: true,
+      eventStaff: {
         isActive: true,
-        eventStaff: {
+        role: StaffRole.JUDGE,
+        staffMember: {
           isActive: true,
-          role: StaffRole.JUDGE,
-          staffMember: {
-            isActive: true,
-          },
+          ...(isJudge
+            ? {
+                userId: user.id,
+              }
+            : {}),
         },
       },
+    };
+
+    const assignments = await this.prisma.judgeAssignment.findMany({
+      where,
       include: {
         eventStaff: {
           include: {

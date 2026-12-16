@@ -6,11 +6,13 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Req,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -18,10 +20,20 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { RoleName } from '@prisma/client';
+import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
 import { Roles } from '../auth/roles.decorator';
+import {
+  RequireEventPermissions,
+  RequireEventResource,
+} from '../authorization/event-permission.decorator';
+import { EventPermission } from '../authorization/event-permissions';
 import { CreateJudgeAssignmentDto } from './dto/create-judge-assignment.dto';
 import { JudgeAssignmentResponseDto } from './dto/judge-assignment-response.dto';
 import { JudgeAssignmentsService } from './judge-assignments.service';
+
+interface AuthenticatedRequest {
+  user: AuthenticatedUser;
+}
 
 @ApiTags('Judge Assignments')
 @Controller('judge-assignments')
@@ -32,6 +44,8 @@ export class JudgeAssignmentsController {
 
   @Post('category/:categoryId')
   @Roles(RoleName.ADMIN, RoleName.ORGANIZER)
+  @RequireEventPermissions(EventPermission.JUDGE_ASSIGN)
+  @RequireEventResource('categoryId')
   @ApiOperation({
     summary: 'Atribuir juiz a uma categoria',
     description:
@@ -56,6 +70,9 @@ export class JudgeAssignmentsController {
   @ApiConflictResponse({
     description: 'Este juiz já possui atribuição ativa nesta categoria.',
   })
+  @ApiForbiddenResponse({
+    description: 'Usuário sem permissão para atribuir juízes neste evento.',
+  })
   create(
     @Param('categoryId', new ParseUUIDPipe()) categoryId: string,
     @Body() dto: CreateJudgeAssignmentDto,
@@ -65,10 +82,12 @@ export class JudgeAssignmentsController {
 
   @Get('category/:categoryId')
   @Roles(RoleName.ADMIN, RoleName.ORGANIZER, RoleName.JUDGE)
+  @RequireEventPermissions(EventPermission.EVENT_READ)
+  @RequireEventResource('categoryId')
   @ApiOperation({
-    summary: 'Listar juízes de uma categoria',
+    summary: 'Listar atribuições de juízes de uma categoria',
     description:
-      'Retorna as atribuições ativas de juízes para uma categoria ativa.',
+      'ADMIN visualiza todas as atribuições. ORGANIZER visualiza todas as atribuições do evento. JUDGE visualiza somente suas próprias atribuições.',
   })
   @ApiParam({
     name: 'categoryId',
@@ -76,20 +95,29 @@ export class JudgeAssignmentsController {
     example: 'c80ca68b-77cd-4cad-8f05-ff431eb6b45b',
   })
   @ApiOkResponse({
-    description: 'Juízes da categoria encontrados com sucesso.',
+    description: 'Atribuições encontradas com sucesso.',
     type: [JudgeAssignmentResponseDto],
   })
   @ApiNotFoundResponse({
     description: 'Categoria não encontrada ou inativa.',
   })
+  @ApiForbiddenResponse({
+    description: 'Usuário sem permissão para consultar esta categoria.',
+  })
   findByCategory(
     @Param('categoryId', new ParseUUIDPipe()) categoryId: string,
+    @Req() request: AuthenticatedRequest,
   ): Promise<JudgeAssignmentResponseDto[]> {
-    return this.judgeAssignmentsService.findByCategory(categoryId);
+    return this.judgeAssignmentsService.findByCategory(
+      categoryId,
+      request.user,
+    );
   }
 
   @Patch('category/:categoryId/:assignmentId/deactivate')
   @Roles(RoleName.ADMIN, RoleName.ORGANIZER)
+  @RequireEventPermissions(EventPermission.JUDGE_ASSIGN)
+  @RequireEventResource('assignmentId')
   @ApiOperation({
     summary: 'Desativar atribuição de juiz',
     description:
@@ -115,6 +143,10 @@ export class JudgeAssignmentsController {
   @ApiNotFoundResponse({
     description:
       'Atribuição não encontrada, já inativa ou não pertence à categoria informada.',
+  })
+  @ApiForbiddenResponse({
+    description:
+      'Usuário sem permissão para desativar atribuições neste evento.',
   })
   deactivate(
     @Param('categoryId', new ParseUUIDPipe()) categoryId: string,
