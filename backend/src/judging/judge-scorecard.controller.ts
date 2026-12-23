@@ -20,14 +20,17 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
-import { RoleName } from '@prisma/client';
 import { Request } from 'express';
-import { Roles } from '../auth/roles.decorator';
 import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
 import { JudgeScorecardService } from './judge-scorecard.service';
 import { CreateJudgeScorecardDto } from './dto/create-judge-scorecard.dto';
 import { UpdateJudgeCriterionScoreDto } from './dto/update-judge-criterion-score.dto';
+import {
+  RequireEventPermissions,
+  RequireEventResource,
+} from '../authorization/event-permission.decorator';
 
+import { EventPermission } from '../authorization/event-permissions';
 type RequestWithUser = Request & {
   user: AuthenticatedUser;
 };
@@ -39,7 +42,8 @@ export class JudgeScorecardController {
   constructor(private readonly service: JudgeScorecardService) {}
 
   @Post('rounds/:roundId/scorecards')
-  @Roles(RoleName.JUDGE)
+  @RequireEventPermissions(EventPermission.SCORECARD_SUBMIT)
+  @RequireEventResource('roundId')
   @ApiOperation({
     summary: 'Criar o próprio scorecard para um round',
     description:
@@ -76,7 +80,8 @@ export class JudgeScorecardController {
   }
 
   @Get('rounds/:roundId/scorecards')
-  @Roles(RoleName.JUDGE)
+  @RequireEventPermissions(EventPermission.SCORECARD_READ)
+  @RequireEventResource('roundId')
   @ApiOperation({
     summary: 'Listar os próprios scorecards de um round',
   })
@@ -103,7 +108,8 @@ export class JudgeScorecardController {
   }
 
   @Get('scorecards/:scorecardId')
-  @Roles(RoleName.JUDGE)
+  @RequireEventPermissions(EventPermission.SCORECARD_READ)
+  @RequireEventResource('scorecardId')
   @ApiOperation({
     summary: 'Buscar o próprio scorecard por ID',
     description:
@@ -131,7 +137,8 @@ export class JudgeScorecardController {
   }
 
   @Patch('scorecards/:scorecardId/criterion-scores/:criterionScoreId')
-  @Roles(RoleName.JUDGE)
+  @RequireEventPermissions(EventPermission.SCORECARD_SUBMIT)
+  @RequireEventResource('scorecardId')
   @ApiOperation({
     summary: 'Atualizar nota do próprio scorecard',
     description:
@@ -177,7 +184,8 @@ export class JudgeScorecardController {
   }
 
   @Post('scorecards/:scorecardId/submit')
-  @Roles(RoleName.JUDGE)
+  @RequireEventPermissions(EventPermission.SCORECARD_SUBMIT)
+  @RequireEventResource('scorecardId')
   @ApiOperation({
     summary: 'Submeter o próprio scorecard',
     description:

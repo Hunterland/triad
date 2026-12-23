@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, RoleName } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateJudgeCriterionScoreDto } from './dto/create-judge-criterion-score.dto';
 import { CreateJudgeScorecardDto } from './dto/create-judge-scorecard.dto';
@@ -227,7 +227,7 @@ export class JudgeScorecardService {
       throw new NotFoundException('Scorecard não encontrado ou inativo.');
     }
 
-    await this.assertScorecardOwnership(scorecard.id, userId);
+    await this.assertScorecardReadAccess(scorecard.id, userId);
 
     return this.prisma.judgeScorecard.findUniqueOrThrow({
       where: { id: scorecard.id },
@@ -518,6 +518,26 @@ export class JudgeScorecardService {
     }
 
     return assignment;
+  }
+
+  private async assertScorecardReadAccess(scorecardId: string, userId: string) {
+    const adminRole = await this.prisma.userRole.findFirst({
+      where: {
+        userId,
+        role: {
+          name: RoleName.ADMIN,
+        },
+      },
+      select: {
+        userId: true,
+      },
+    });
+
+    if (adminRole) {
+      return;
+    }
+
+    await this.assertScorecardOwnership(scorecardId, userId);
   }
 
   private async assertScorecardOwnership(scorecardId: string, userId: string) {
