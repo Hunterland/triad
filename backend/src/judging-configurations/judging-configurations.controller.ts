@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBearerAuth,
   ApiBody,
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -35,6 +36,7 @@ import { UpdateJudgeCriterionDto } from './dto/update-judge-criterion.dto';
 import { JudgingConfigurationsService } from './judging-configurations.service';
 
 @ApiTags('Judging Configurations')
+@ApiBearerAuth('Bearer')
 @Controller('judging-configurations')
 export class JudgingConfigurationsController {
   constructor(

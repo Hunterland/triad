@@ -6,7 +6,10 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Req,
 } from '@nestjs/common';
+import { Request } from 'express';
+import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -29,11 +32,16 @@ import { EventPermission } from '../authorization/event-permissions';
 
 import { BracketsService } from './brackets.service';
 import { BracketViewResponseDto } from './dto/bracket-view-response.dto';
+import { ConfigureBattleJudgePanelDto } from './dto/configure-battle-judge-panel.dto';
 import { CreateBracketDto } from './dto/create-bracket.dto';
 import { CreateRoundsDto } from './dto/create-rounds.dto';
 import { RoundResponseDto } from './dto/round-response.dto';
 import { UpdateBattleStatusDto } from './dto/update-battle-status.dto';
 import { UpdateRoundStatusDto } from './dto/update-round-status.dto';
+
+type AuthenticatedRequest = Request & {
+  user: AuthenticatedUser;
+};
 
 @ApiTags('Brackets')
 @ApiBearerAuth('Bearer')
@@ -84,6 +92,69 @@ export class BracketsController {
     return this.bracketsService.findByEventAndCategory(eventId, categoryId);
   }
 
+  @Patch('battles/:battleId/judge-panel')
+  @Roles(RoleName.ADMIN, RoleName.ORGANIZER)
+  @RequireEventPermissions(EventPermission.BRACKET_MANAGE)
+  @RequireEventResource('battleId')
+  @ApiOperation({
+    summary: 'Configurar painel de juízes de uma batalha',
+    description:
+      'Define o tamanho do painel (3, 5, 7 ou 9 juízes) e seleciona as atribuições de juízes da categoria. Só pode ser configurado enquanto a batalha estiver PENDING.',
+  })
+  @ApiParam({
+    name: 'battleId',
+    description: 'ID da batalha',
+    example: 'a8254f95-3002-4875-ba9e-32b69a8e4390',
+  })
+  @ApiOkResponse({
+    description: 'Painel de juízes configurado com sucesso.',
+  })
+  @ApiBadRequestResponse({
+    description:
+      'Quantidade inválida de juízes ou atribuições inválidas para a categoria.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Batalha não encontrada ou inativa.',
+  })
+  @ApiConflictResponse({
+    description:
+      'Batalha fora do status PENDING, scorecards existentes ou conflito de atualização.',
+  })
+  configureJudgePanel(
+    @Param('battleId', new ParseUUIDPipe()) battleId: string,
+    @Body() dto: ConfigureBattleJudgePanelDto,
+  ) {
+    return this.bracketsService.configureJudgePanel(battleId, dto);
+  }
+
+  @Get('battles/:battleId/judge-panel')
+  @Roles(RoleName.ADMIN, RoleName.ORGANIZER, RoleName.JUDGE)
+  @ApiOperation({
+    summary: 'Consultar painel de juízes de uma batalha',
+    description:
+      'ADMIN e ORGANIZER autorizado podem consultar o painel. JUDGE só pode consultar o painel da batalha para a qual foi designado.',
+  })
+  @ApiParam({
+    name: 'battleId',
+    description: 'ID da batalha',
+    example: 'a8254f95-3002-4875-ba9e-32b69a8e4390',
+  })
+  @ApiOkResponse({
+    description: 'Painel de juízes consultado com sucesso.',
+  })
+  @ApiBadRequestResponse({
+    description: 'ID da batalha inválido.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Batalha não encontrada ou inativa.',
+  })
+  findJudgePanel(
+    @Param('battleId', new ParseUUIDPipe()) battleId: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.bracketsService.findJudgePanel(battleId, req.user);
+  }
+
   @Patch('battles/:battleId/status')
   @Roles(RoleName.ADMIN, RoleName.ORGANIZER)
   @RequireEventPermissions(EventPermission.BRACKET_MANAGE)
@@ -91,7 +162,7 @@ export class BracketsController {
   @ApiOperation({
     summary: 'Atualizar status de uma batalha',
     description:
-      'Atualiza o status operacional da batalha. Transições permitidas: PENDING → ONGOING → FINISHED.',
+      'Atualiza o status operacional da batalha. Transições permitidas: PENDING → ONGOING → FINISHED. Para iniciar, é obrigatório possuir dois competidores ativos e um painel de juízes completo e válido.',
   })
   @ApiParam({
     name: 'battleId',
@@ -103,10 +174,13 @@ export class BracketsController {
   })
   @ApiBadRequestResponse({
     description:
-      'ID inválido, status inválido ou transição de status não permitida.',
+      'ID inválido, status inválido, transição não permitida ou pré-requisitos não atendidos.',
   })
   @ApiNotFoundResponse({
     description: 'Batalha não encontrada ou inativa.',
+  })
+  @ApiConflictResponse({
+    description: 'Conflito de atualização simultânea.',
   })
   updateBattleStatus(
     @Param('battleId', new ParseUUIDPipe()) battleId: string,
@@ -120,9 +194,9 @@ export class BracketsController {
   @RequireEventPermissions(EventPermission.BRACKET_MANAGE)
   @RequireEventResource('battleId')
   @ApiOperation({
-    summary: 'Criar rounds para uma batalha',
+    summary: 'Configurar quantidade total de rounds de uma batalha',
     description:
-      'Cria rounds sequenciais para uma batalha ativa com status PENDING. Os rounds são criados com status PENDING.',
+      'Define a quantidade total de rounds (1, 3, 5 ou 7). Preserva rounds existentes e cria somente os faltantes. Só permite configuração enquanto a batalha estiver PENDING e os rounds existentes estiverem PENDING e ativos.',
   })
   @ApiParam({
     name: 'battleId',
@@ -130,7 +204,7 @@ export class BracketsController {
     example: 'a8254f95-3002-4875-ba9e-32b69a8e4390',
   })
   @ApiCreatedResponse({
-    description: 'Rounds criados com sucesso.',
+    description: 'Configuração de rounds concluída com sucesso.',
     type: [RoundResponseDto],
   })
   @ApiBadRequestResponse({
@@ -141,7 +215,8 @@ export class BracketsController {
     description: 'Batalha não encontrada ou inativa.',
   })
   @ApiConflictResponse({
-    description: 'A batalha já possui rounds ativos.',
+    description:
+      'Quantidade solicitada inferior à já cadastrada ou existência de rounds em estado incompatível.',
   })
   createRounds(
     @Param('battleId', new ParseUUIDPipe()) battleId: string,

@@ -1,19 +1,16 @@
-// src/brackets/dto/create-rounds.dto.ts
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, Max, Min } from 'class-validator';
+import { IsIn, IsInt } from 'class-validator';
 
 export class CreateRoundsDto {
   @ApiProperty({
     example: 3,
-    minimum: 1,
-    maximum: 10,
+    enum: [1, 3, 5, 7],
     description:
-      'Quantidade de rounds a criar para a batalha. Deve ser um número inteiro entre 1 e 10.',
+      'Quantidade total desejada de rounds para a batalha. Deve ser 1, 3, 5 ou 7. Rounds existentes serão preservados e somente os faltantes serão criados.',
   })
   @Type(() => Number)
   @IsInt()
-  @Min(1)
-  @Max(10)
-  quantity: number;
+  @IsIn([1, 3, 5, 7])
+  quantity!: number;
 }

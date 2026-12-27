@@ -5,11 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, RoleName } from '@prisma/client';
+import { JudgePanelSize, Prisma, RoleName } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateJudgeCriterionScoreDto } from './dto/create-judge-criterion-score.dto';
 import { CreateJudgeScorecardDto } from './dto/create-judge-scorecard.dto';
 import { UpdateJudgeCriterionScoreDto } from './dto/update-judge-criterion-score.dto';
+import { SubmitJudgeScorecardDto } from './dto/submit-judge-scorecard.dto';
 
 @Injectable()
 export class JudgeScorecardService {
@@ -45,7 +46,6 @@ export class JudgeScorecardService {
 
     const battle = round.battle;
     const categoryId = battle.bracket.categoryId;
-    const eventId = battle.bracket.eventId;
 
     if (battle.status !== 'ONGOING') {
       throw new ConflictException(
@@ -65,10 +65,9 @@ export class JudgeScorecardService {
       );
     }
 
-    const assignment = await this.findJudgeAssignmentForCategory(
+    const assignment = await this.findJudgeAssignmentForBattle(
       userId,
-      eventId,
-      categoryId,
+      battle.id,
     );
 
     const configuration = await this.prisma.judgingConfiguration.findFirst({
@@ -176,10 +175,9 @@ export class JudgeScorecardService {
       throw new NotFoundException('Round não encontrado ou inativo.');
     }
 
-    const assignment = await this.findJudgeAssignmentForCategory(
+    const assignment = await this.findJudgeAssignmentForBattle(
       userId,
-      round.battle.bracket.eventId,
-      round.battle.bracket.categoryId,
+      round.battleId,
     );
 
     return this.prisma.judgeScorecard.findMany({
@@ -334,7 +332,11 @@ export class JudgeScorecardService {
     });
   }
 
-  async submit(scorecardId: string, userId: string) {
+  async submit(
+    scorecardId: string,
+    userId: string,
+    dto: SubmitJudgeScorecardDto,
+  ) {
     const scorecard = await this.prisma.judgeScorecard.findFirst({
       where: {
         id: scorecardId,
@@ -418,9 +420,11 @@ export class JudgeScorecardService {
     }
 
     const validCompetitorIds = new Set(competitorIds);
+
     const validCriteriaById = new Map(
       criteria.map((criterion) => [criterion.id, criterion]),
     );
+
     const combinations = new Set<string>();
 
     for (const criterionScore of scorecard.criterionScores) {
@@ -438,7 +442,9 @@ export class JudgeScorecardService {
         );
       }
 
-      const combinationKey = `${criterionScore.battleCompetitorId}:${criterionScore.judgeCriterionId}`;
+      const combinationKey =
+        `${criterionScore.battleCompetitorId}:` +
+        `${criterionScore.judgeCriterionId}`;
 
       if (combinations.has(combinationKey)) {
         throw new BadRequestException(
@@ -471,53 +477,281 @@ export class JudgeScorecardService {
       }
     }
 
-    return this.prisma.judgeScorecard.update({
-      where: {
-        id: scorecard.id,
-      },
-      data: {
-        status: 'SUBMITTED',
-        submittedAt: new Date(),
-      },
-      include: this.scorecardDetailsInclude(),
-    });
+    try {
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const updatedScorecard = await tx.judgeScorecard.update({
+            where: {
+              id: scorecard.id,
+              status: 'DRAFT',
+            },
+            data: {
+              vote: dto.vote,
+              status: 'SUBMITTED',
+              submittedAt: new Date(),
+            },
+            include: this.scorecardDetailsInclude(),
+          });
+
+          const panel = await tx.battleJudge.findMany({
+            where: {
+              battleId: scorecard.round.battle.id,
+            },
+            include: {
+              judgeAssignment: {
+                include: {
+                  eventStaff: {
+                    include: {
+                      staffMember: true,
+                    },
+                  },
+                },
+              },
+            },
+          });
+
+          const expectedPanelSizes: Record<JudgePanelSize, number> = {
+            [JudgePanelSize.THREE]: 3,
+            [JudgePanelSize.FIVE]: 5,
+            [JudgePanelSize.SEVEN]: 7,
+            [JudgePanelSize.NINE]: 9,
+          };
+
+          const configuredPanelSize = scorecard.round.battle.judgePanelSize;
+
+          if (!configuredPanelSize) {
+            throw new BadRequestException(
+              'O tamanho do painel de juízes não está configurado.',
+            );
+          }
+
+          const expectedPanelCount = expectedPanelSizes[configuredPanelSize];
+
+          if (!expectedPanelCount) {
+            throw new BadRequestException(
+              'O tamanho configurado do painel de juízes é inválido.',
+            );
+          }
+
+          if (panel.length !== expectedPanelCount) {
+            throw new ConflictException(
+              `Painel inconsistente. Esperado: ${expectedPanelCount} juízes. Encontrado: ${panel.length}.`,
+            );
+          }
+
+          const panelAssignmentIds = panel.map(
+            (item) => item.judgeAssignmentId,
+          );
+
+          if (new Set(panelAssignmentIds).size !== expectedPanelCount) {
+            throw new ConflictException(
+              'O painel possui atribuições duplicadas.',
+            );
+          }
+
+          const hasInvalidJudge = panel.some((item) => {
+            const assignment = item.judgeAssignment;
+            const eventStaff = assignment.eventStaff;
+            const staffMember = eventStaff.staffMember;
+
+            return (
+              !assignment.isActive ||
+              !eventStaff.isActive ||
+              eventStaff.role !== 'JUDGE' ||
+              !staffMember.isActive
+            );
+          });
+
+          if (hasInvalidJudge) {
+            throw new ConflictException(
+              'O painel contém atribuição ou vínculo de juiz inativo. Revise o painel antes de consolidar o resultado.',
+            );
+          }
+
+          const submittedScorecards = await tx.judgeScorecard.findMany({
+            where: {
+              roundId: scorecard.round.id,
+              judgeAssignmentId: {
+                in: panelAssignmentIds,
+              },
+              status: 'SUBMITTED',
+              vote: {
+                not: null,
+              },
+              isActive: true,
+            },
+            select: {
+              judgeAssignmentId: true,
+              vote: true,
+            },
+          });
+
+          const submittedJudgeIds = new Set(
+            submittedScorecards.map((item) => item.judgeAssignmentId),
+          );
+
+          const allJudgesSubmitted =
+            submittedJudgeIds.size === expectedPanelCount &&
+            panelAssignmentIds.every((id) => submittedJudgeIds.has(id)) &&
+            submittedScorecards.length === expectedPanelCount;
+
+          if (!allJudgesSubmitted) {
+            return updatedScorecard;
+          }
+
+          const redVotes = submittedScorecards.filter(
+            (item) => item.vote === 'RED',
+          ).length;
+
+          const blueVotes = submittedScorecards.filter(
+            (item) => item.vote === 'BLUE',
+          ).length;
+
+          if (
+            redVotes + blueVotes !== expectedPanelCount ||
+            redVotes === blueVotes
+          ) {
+            throw new ConflictException(
+              'A votação do painel está inconsistente. Verifique os votos antes de consolidar o resultado.',
+            );
+          }
+
+          const winnerSide = redVotes > blueVotes ? 'RED' : 'BLUE';
+
+          const winner = scorecard.round.battle.competitors.find(
+            (competitor) => competitor.side === winnerSide,
+          );
+
+          if (!winner) {
+            throw new BadRequestException(
+              'Não foi possível identificar o competidor vencedor do round.',
+            );
+          }
+
+          const existingResult = await tx.roundResult.findUnique({
+            where: {
+              roundId: scorecard.round.id,
+            },
+          });
+
+          if (existingResult) {
+            const resultIsConsistent =
+              existingResult.winnerCompetitorId === winner.id &&
+              existingResult.redVotes === redVotes &&
+              existingResult.blueVotes === blueVotes;
+
+            if (!resultIsConsistent) {
+              throw new ConflictException(
+                'O resultado oficial existente diverge da votação consolidada. É necessária uma revisão administrativa.',
+              );
+            }
+          } else {
+            await tx.roundResult.create({
+              data: {
+                roundId: scorecard.round.id,
+                winnerCompetitorId: winner.id,
+                redVotes,
+                blueVotes,
+              },
+            });
+          }
+
+          return updatedScorecard;
+        },
+        {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        },
+      );
+    } catch (error: unknown) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2034'
+      ) {
+        throw new ConflictException(
+          'Conflito ao submeter o scorecard. Outro juiz atualizou o resultado simultaneamente. Tente novamente.',
+        );
+      }
+
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          'O resultado deste round já foi consolidado por outra operação. Consulte o resultado oficial.',
+        );
+      }
+
+      throw error;
+    }
   }
 
-  private async findJudgeAssignmentForCategory(
+  /**
+   * Localiza a atribuição do juiz exclusivamente dentro
+   * do painel configurado para a batalha informada.
+   */
+  private async findJudgeAssignmentForBattle(
     userId: string,
-    eventId: string,
-    categoryId: string,
+    battleId: string,
+    expectedAssignmentId?: string,
   ) {
-    const assignment = await this.prisma.judgeAssignment.findFirst({
+    const battle = await this.prisma.battle.findFirst({
       where: {
-        categoryId,
+        id: battleId,
         isActive: true,
-        eventStaff: {
-          eventId,
-          role: 'JUDGE',
+      },
+      select: {
+        id: true,
+        bracket: {
+          select: {
+            eventId: true,
+            categoryId: true,
+          },
+        },
+      },
+    });
+
+    if (!battle) {
+      throw new NotFoundException('Batalha não encontrada ou inativa.');
+    }
+
+    const panelMember = await this.prisma.battleJudge.findFirst({
+      where: {
+        battleId,
+        judgeAssignment: {
+          ...(expectedAssignmentId ? { id: expectedAssignmentId } : {}),
+          categoryId: battle.bracket.categoryId,
           isActive: true,
-          staffMember: {
-            userId,
+          eventStaff: {
+            eventId: battle.bracket.eventId,
+            role: 'JUDGE',
             isActive: true,
+            staffMember: {
+              userId,
+              isActive: true,
+            },
           },
         },
       },
       include: {
-        eventStaff: {
+        judgeAssignment: {
           include: {
-            staffMember: true,
+            eventStaff: {
+              include: {
+                staffMember: true,
+              },
+            },
           },
         },
       },
     });
 
-    if (!assignment) {
+    if (!panelMember) {
       throw new ForbiddenException(
-        'O usuário autenticado não possui uma atribuição ativa de juiz para esta categoria.',
+        'O juiz não pertence ao painel configurado para esta batalha.',
       );
     }
 
-    return assignment;
+    return panelMember.judgeAssignment;
   }
 
   private async assertScorecardReadAccess(scorecardId: string, userId: string) {
@@ -559,6 +793,12 @@ export class JudgeScorecardService {
       },
       select: {
         id: true,
+        judgeAssignmentId: true,
+        round: {
+          select: {
+            battleId: true,
+          },
+        },
       },
     });
 
@@ -567,6 +807,12 @@ export class JudgeScorecardService {
         'Você não possui permissão para acessar este scorecard.',
       );
     }
+
+    await this.findJudgeAssignmentForBattle(
+      userId,
+      ownedScorecard.round.battleId,
+      ownedScorecard.judgeAssignmentId,
+    );
   }
 
   private scorecardDetailsInclude() {
@@ -664,9 +910,11 @@ export class JudgeScorecardService {
     }
 
     const validCompetitorIds = new Set(competitorIds);
+
     const criteriaById = new Map(
       criteria.map((criterion) => [criterion.id, criterion]),
     );
+
     const combinations = new Set<string>();
 
     for (const item of scores) {

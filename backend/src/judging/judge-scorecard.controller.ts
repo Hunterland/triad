@@ -21,16 +21,19 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Request } from 'express';
+
 import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
-import { JudgeScorecardService } from './judge-scorecard.service';
-import { CreateJudgeScorecardDto } from './dto/create-judge-scorecard.dto';
-import { UpdateJudgeCriterionScoreDto } from './dto/update-judge-criterion-score.dto';
 import {
   RequireEventPermissions,
   RequireEventResource,
 } from '../authorization/event-permission.decorator';
-
 import { EventPermission } from '../authorization/event-permissions';
+
+import { CreateJudgeScorecardDto } from './dto/create-judge-scorecard.dto';
+import { SubmitJudgeScorecardDto } from './dto/submit-judge-scorecard.dto';
+import { UpdateJudgeCriterionScoreDto } from './dto/update-judge-criterion-score.dto';
+import { JudgeScorecardService } from './judge-scorecard.service';
+
 type RequestWithUser = Request & {
   user: AuthenticatedUser;
 };
@@ -47,7 +50,7 @@ export class JudgeScorecardController {
   @ApiOperation({
     summary: 'Criar o próprio scorecard para um round',
     description:
-      'Cria scorecard para o juiz autenticado. A atribuição do juiz é determinada pelo JWT e não é recebida no body.',
+      'Cria scorecard para o juiz autenticado. A atribuição do juiz é determinada pelo JWT e pelo painel configurado para a batalha.',
   })
   @ApiParam({
     name: 'roundId',
@@ -66,7 +69,7 @@ export class JudgeScorecardController {
   })
   @ApiForbiddenResponse({
     description:
-      'Usuário autenticado não possui atribuição ativa de juiz para a categoria.',
+      'Usuário autenticado não pertence ao painel configurado para a batalha.',
   })
   @ApiNotFoundResponse({
     description: 'Round ou configuração de julgamento não encontrada.',
@@ -95,7 +98,7 @@ export class JudgeScorecardController {
   })
   @ApiForbiddenResponse({
     description:
-      'Usuário autenticado não possui atribuição ativa de juiz para a categoria.',
+      'Usuário autenticado não pertence ao painel configurado para a batalha.',
   })
   @ApiNotFoundResponse({
     description: 'Round não encontrado.',
@@ -189,7 +192,7 @@ export class JudgeScorecardController {
   @ApiOperation({
     summary: 'Submeter o próprio scorecard',
     description:
-      'Valida que o scorecard do juiz autenticado está completo e altera seu status de DRAFT para SUBMITTED.',
+      'Valida as avaliações técnicas, registra o voto comparativo RED ou BLUE e altera o status de DRAFT para SUBMITTED.',
   })
   @ApiParam({
     name: 'scorecardId',
@@ -197,10 +200,11 @@ export class JudgeScorecardController {
     example: '35096d7f-a79d-4c77-a365-4c7ebece2940',
   })
   @ApiOkResponse({
-    description: 'Scorecard submetido com sucesso.',
+    description:
+      'Scorecard submetido com sucesso, incluindo o voto comparativo.',
   })
   @ApiBadRequestResponse({
-    description: 'Scorecard incompleto ou inválido.',
+    description: 'Scorecard incompleto, voto inválido ou dados inconsistentes.',
   })
   @ApiConflictResponse({
     description: 'Scorecard já foi submetido.',
@@ -214,7 +218,8 @@ export class JudgeScorecardController {
   submit(
     @Param('scorecardId', new ParseUUIDPipe()) scorecardId: string,
     @Req() request: RequestWithUser,
+    @Body() dto: SubmitJudgeScorecardDto,
   ) {
-    return this.service.submit(scorecardId, request.user.id);
+    return this.service.submit(scorecardId, request.user.id, dto);
   }
 }
