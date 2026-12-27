@@ -86,6 +86,13 @@ enum JudgeScorecardStatus {
   SUBMITTED
 }
 
+enum JudgePanelSize {
+  THREE
+  FIVE
+  SEVEN
+  NINE
+}
+
 enum JudgingInterfaceType {
   LEVEL_A
   LEVEL_B
@@ -383,16 +390,19 @@ model Bracket {
 // --------------------------------------------------
 
 model Battle {
-  id        String       @id @default(uuid())
-  bracketId String
-  phase     BattlePhase
-  order     Int
-  status    BattleStatus @default(PENDING)
-  isActive  Boolean      @default(true)
+  id             String          @id @default(uuid())
+  bracketId      String
+  phase          BattlePhase
+  order          Int
+  status         BattleStatus    @default(PENDING)
+  isActive       Boolean         @default(true)
+  judgePanelSize JudgePanelSize?
 
   bracket     Bracket            @relation(fields: [bracketId], references: [id], onDelete: Cascade)
   rounds      Round[]
   competitors BattleCompetitor[]
+  judgePanel  BattleJudge[]
+  result      BattleResult?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -415,6 +425,8 @@ model BattleCompetitor {
   battle           Battle                @relation(fields: [battleId], references: [id], onDelete: Cascade)
   eventParticipant EventParticipant      @relation(fields: [eventParticipantId], references: [id], onDelete: Restrict)
   criterionScores  JudgeCriterionScore[]
+  wonRounds        RoundResult[]         @relation("RoundResultWinner")
+  wonBattles       BattleResult[]        @relation("BattleResultWinner")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -439,6 +451,7 @@ model Round {
 
   battle          Battle           @relation(fields: [battleId], references: [id], onDelete: Cascade)
   judgeScorecards JudgeScorecard[]
+  result          RoundResult?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -461,6 +474,7 @@ model JudgeAssignment {
   eventStaff      EventStaff       @relation(fields: [eventStaffId], references: [id], onDelete: Cascade)
   category        Category         @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   judgeScorecards JudgeScorecard[]
+  battlePanels    BattleJudge[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -469,6 +483,26 @@ model JudgeAssignment {
   @@index([eventStaffId])
   @@index([categoryId])
   @@map("judge_assignments")
+}
+
+// --------------------------------------------------
+// BATTLE JUDGES / JUDGING PANEL
+// --------------------------------------------------
+
+model BattleJudge {
+  id                String @id @default(uuid())
+  battleId          String
+  judgeAssignmentId String
+
+  battle          Battle          @relation(fields: [battleId], references: [id], onDelete: Cascade)
+  judgeAssignment JudgeAssignment @relation(fields: [judgeAssignmentId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([battleId, judgeAssignmentId])
+  @@index([judgeAssignmentId])
+  @@map("battle_judges")
 }
 
 // --------------------------------------------------
@@ -536,6 +570,7 @@ model JudgeScorecard {
   roundId                String
   judgingConfigurationId String
   status                 JudgeScorecardStatus @default(DRAFT)
+  vote                   BattleSide?
   submittedAt            DateTime?
   isActive               Boolean              @default(true)
 
@@ -578,4 +613,48 @@ model JudgeCriterionScore {
   @@index([battleCompetitorId])
   @@index([judgeCriterionId])
   @@map("judge_criterion_scores")
+}
+
+// --------------------------------------------------
+// ROUND RESULTS
+// --------------------------------------------------
+
+model RoundResult {
+  id                 String   @id @default(uuid())
+  roundId            String   @unique
+  winnerCompetitorId String
+  redVotes           Int
+  blueVotes          Int
+  finalizedAt        DateTime @default(now())
+
+  round            Round            @relation(fields: [roundId], references: [id], onDelete: Restrict)
+  winnerCompetitor BattleCompetitor @relation("RoundResultWinner", fields: [winnerCompetitorId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([winnerCompetitorId])
+  @@map("round_results")
+}
+
+// --------------------------------------------------
+// BATTLE RESULTS
+// --------------------------------------------------
+
+model BattleResult {
+  id                 String   @id @default(uuid())
+  battleId           String   @unique
+  winnerCompetitorId String
+  redRoundsWon       Int
+  blueRoundsWon      Int
+  finalizedAt        DateTime @default(now())
+
+  battle           Battle           @relation(fields: [battleId], references: [id], onDelete: Restrict)
+  winnerCompetitor BattleCompetitor @relation("BattleResultWinner", fields: [winnerCompetitorId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([winnerCompetitorId])
+  @@map("battle_results")
 }
